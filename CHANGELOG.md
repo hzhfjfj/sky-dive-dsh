@@ -3,6 +3,19 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.2] - 2026-12-24
+
+### Fixed
+
+- Long natural-language voice commands were being discarded by the ring
+  engine's 3-second validity window. A 4.76-second request such as
+  “小迪，根据他的名字你分析一下他是帮别人做什么” was recognized correctly but
+  rejected as `stage=time`.
+- Raised the validity window to 12 seconds, which covers normal multi-second
+  DSH requests while still limiting stale ring audio. Added a regression test
+  for commands longer than three seconds and updated the configuration test and
+  documentation.
+
 ## [1.2.1] - 2026-12-24
 
 ### Added
@@ -105,6 +118,7 @@ All notable changes to this project are documented here. Versions follow
 - DSH plugin bridge and pre-action acknowledgement queue.
 - Windows setup and model documentation.
 
+[1.2.2]: https://github.com/hzhfjfj/sky-dive-dsh/releases/tag/v1.2.2
 [1.2.1]: https://github.com/hzhfjfj/sky-dive-dsh/releases/tag/v1.2.1
 [1.2.0]: https://github.com/hzhfjfj/sky-dive-dsh/releases/tag/v1.2.0
 [1.1.4]: https://github.com/hzhfjfj/sky-dive-dsh/releases/tag/v1.1.4

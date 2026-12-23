@@ -145,9 +145,9 @@ def test_validity_is_max_min_over_whole_segment_not_adjacent(engine_factory):
         {b"aa": "小D", b"aabb": "小D好", b"aabbcc": "小D帮我查天气"}
     )
     eng.engine.on_chunk(b"aa", 0)
-    eng.engine.on_chunk(b"bb", 2000)
+    eng.engine.on_chunk(b"bb", 6000)
     assert eng.engine.pending is None  # "好" is below min length
-    eng.engine.on_chunk(b"cc", 4000)
+    eng.engine.on_chunk(b"cc", 13000)
     assert eng.engine.pending is None
     assert eng.delivered == []
     assert eng.engine.read_seq == 3
@@ -157,6 +157,18 @@ def test_validity_is_max_min_over_whole_segment_not_adjacent(engine_factory):
         e.kind == "recognition" and e.data["stage"] == "time"
         for e in eng.events.events
     )
+
+
+def test_long_command_spanning_more_than_three_seconds_is_valid(engine_factory):
+    eng = engine_factory(
+        {b"aa": "小D", b"aabb": "小D好", b"aabbcc": "小D帮我查天气"}
+    )
+    eng.engine.on_chunk(b"aa", 0)
+    eng.engine.on_chunk(b"bb", 3000)
+    assert eng.engine.pending is None  # "好" is below min length
+    eng.engine.on_chunk(b"cc", 6000)
+    eng.scheduler.advance(1000)
+    assert eng.delivered == ["帮我查天气"]
 
 
 def test_invalid_does_not_replace_pending_and_pending_still_submits(engine_factory):

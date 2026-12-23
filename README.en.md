@@ -52,8 +52,9 @@ the eyes send images; the cerebellum handles text.
 - Default wake word is "小D", with near-homophone tolerance and common ASR
   confusion handling.
 - 16 kHz PCM, VAD, a 64-chunk ring buffer, and Bloom background-noise filtering.
-- 3-second validity window and 300 ms deduplication to avoid machine noise and
-  old wake-word repeats.
+- 12-second validity window and 300 ms deduplication: long natural-language
+  commands are kept while machine noise and old wake-word repeats are still
+  filtered.
 - Only the content after the wake word is forwarded to DSH.
 
 ### Mouth

@@ -138,11 +138,11 @@ def test_split_prefers_low_energy_valley():
     assert b"".join(chunks) == pcm
 
 
-def test_config_constants_match_skill():
+def test_config_constants():
     assert config.RING_MAX_CHUNKS == 64
     assert config.RING_MAX_AUDIO_MS == 512_000
     assert config.DEDUPE_MS == 300
-    assert config.VALIDITY_MS == 3000
+    assert config.VALIDITY_MS == 12_000
     assert config.MIN_UTTER_MS == 500
     assert config.MIN_RMS_DB == -42.0
     assert config.MIN_PEAK_RATIO == 0.04

@@ -273,14 +273,16 @@ class VoiceEngine:
             )
             return
 
-        # 3-second validity uses max(endTime)-min(endTime) across the whole
-        # semantic segment, not just adjacent chunks.
+        # The validity window uses max(endTime)-min(endTime) across the whole
+        # semantic segment, not just adjacent chunks. It must be long enough
+        # for natural DSH commands, not just short wake-word phrases.
         if not self._within_validity():
+            seconds = self.config.validity_ms / 1000.0
             self._emit_recognition(
                 result,
                 valid=False,
                 stage="time",
-                reason="时间过滤：语义段内任意两块结束时间跨度超过3秒，整段丢弃",
+                reason=f"时间过滤：语义段内任意两块结束时间跨度超过{seconds:g}秒，整段丢弃",
             )
             self._consume_current()
             return
