@@ -874,7 +874,9 @@ window.__ModuleLoader__.load({
       const inputStalled =
         s.bridgeOnline &&
         s.listening &&
-        (s.inputAgeMs === null || s.inputAgeMs > 3000)
+        (s.inputAgeMs === null ||
+          s.inputAgeMs > 3000 ||
+          (s.inputRestarts > 0 && !s.inputBlocks))
       const dotTone = !s.statusChecked
         ? 'warn'
         : !s.bridgeOnline
@@ -1173,7 +1175,11 @@ window.__ModuleLoader__.load({
             detailRow(
               '麦克风',
               inputDetail,
-              s.inputAgeMs === null || s.inputAgeMs > 3000 ? 'bad' : undefined,
+              s.inputAgeMs === null ||
+                s.inputAgeMs > 3000 ||
+                (s.inputRestarts > 0 && !s.inputBlocks)
+                ? 'bad'
+                : undefined,
             ),
             detailRow(
               '直播观众',

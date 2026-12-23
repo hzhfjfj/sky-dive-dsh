@@ -35,6 +35,12 @@ jobs:
         shell: pwsh
         run: ./setup.ps1 -DryRun
 
+      - name: Check DSH plugin scripts
+        shell: pwsh
+        run: |
+          node --check dsh-plugin/index.js
+          node --check dsh-plugin/client.js
+
       - name: Run tests
         shell: pwsh
         run: python -m pytest -q

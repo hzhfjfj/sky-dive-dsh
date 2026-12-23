@@ -72,6 +72,10 @@ the eyes send images; the cerebellum handles text.
   working, a new voice command cancels the current turn and sends a new prompt.
 - The final DSH reply is returned to sky-dive-dsh for TTS. A reply from a turn
   that existed before a new voice command is suppressed.
+- On startup the plugin checks `/status` for listening, microphone input,
+  cerebellum, and TTS health. During operation, if microphone input blocks stop
+  progressing while the backend keeps reconnecting its input stream, the host
+  restarts the whole backend once with a cooldown.
 - The bridge binds only to `127.0.0.1:8765`; there is no remote write endpoint.
 
 ## Requirements

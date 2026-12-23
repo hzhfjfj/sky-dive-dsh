@@ -3,6 +3,26 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.1] - 2026-12-24
+
+### Added
+
+- DSH host plugin now performs a **startup health check** after attaching or
+  spawning the backend: `listening`, microphone blocks/restarts, cerebellum,
+  and TTS are logged through the `[sky-dive-dsh] health(startup)` line.
+- Continuous health monitoring watches for a wedged microphone stream. If input
+  blocks stop progressing while the backend keeps reconnecting the mic, the
+  host restarts the whole backend once (three-minute cooldown) so the audio
+  stack is reopened.
+- The DSH overlay now flags the microphone as unhealthy when input blocks are
+  zero while automatic reconnects are already happening.
+
+### Fixed
+
+- Recovery from an audio-input stream that stayed alive but delivered no
+  callbacks (the backend's own five-second stream restart could not recover it;
+  a full backend restart could).
+
 ## [1.2.0] - 2026-12-23
 
 ### Added
@@ -85,6 +105,7 @@ All notable changes to this project are documented here. Versions follow
 - DSH plugin bridge and pre-action acknowledgement queue.
 - Windows setup and model documentation.
 
+[1.2.1]: https://github.com/hzhfjfj/sky-dive-dsh/releases/tag/v1.2.1
 [1.2.0]: https://github.com/hzhfjfj/sky-dive-dsh/releases/tag/v1.2.0
 [1.1.4]: https://github.com/hzhfjfj/sky-dive-dsh/releases/tag/v1.1.4
 [1.1.3]: https://github.com/hzhfjfj/sky-dive-dsh/releases/tag/v1.1.3
