@@ -405,7 +405,7 @@ if ($DryRun) {
 }
 
 Write-Host ""
-Write-Host "Runtime is ready." -ForegroundColor Green
+Write-Host "Python environment and ear models are ready." -ForegroundColor Green
 Write-Host ""
 Write-Host "Next: add the DSH plugin (DSH itself cannot be installed by this script):" -ForegroundColor Cyan
 Write-Host "  1. Open DSH: Plugins -> Add plugin"
@@ -413,6 +413,9 @@ Write-Host "  2. Choose Git URL: https://github.com/hzhfjfj/sky-dive-dsh"
 Write-Host "     (or Local directory: $RepoRoot\dsh-plugin)"
 Write-Host "  3. Set projectDir = $RepoRoot and pythonExe = $VenvPython"
 Write-Host "  4. Disable any old Voice Ring plugin, then enable sky-dive-dsh."
+Write-Host ""
+Write-Host "Alternative DSH CLI install (adjust the profile name if needed):"
+Write-Host "  npx @deepseek-ai/dsh plugin --profile desktop add github:hzhfjfj/sky-dive-dsh"
 Write-Host ""
 Write-Host "Start or re-enable the DSH plugin and verify:"
 Write-Host "  http://127.0.0.1:8765/status"
