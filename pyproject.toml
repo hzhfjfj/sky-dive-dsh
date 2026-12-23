@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "sky-dive-dsh"
 version = "1.1.0"
-description = "sky-dive-dsh: Voice Ring cerebellum for DSH - wake-word ASR, TTS, live companion and local Ollama brain (Windows)"
+description = "sky-dive-dsh: Sky Dive's DSH sensory layer - eyes (vision), ears (ASR), mouth (TTS), and local Ollama cerebellum (Windows)"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [

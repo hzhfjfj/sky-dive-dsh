@@ -1,58 +1,92 @@
 # sky-dive-dsh
 
-Voice Ring 小脑的 DSH 语音插件与本地运行时。
+**Sky Dive 的 DSH 版：给 DSH 装上眼睛、耳朵、嘴巴和本地小脑。**
 
-Windows 10/11 上的本地语音对话前端，作为 DeepSeek Harness（DSH）的语音插件运行：
+sky-dive-dsh 是 DSH 的感官层，不是一个只会听命令、念答案的语音助手。它让 DSH 同时具备视觉、听觉、发声和本地快速判断：
+
+- **眼睛**：看屏幕或窗口截图，把画面交给视觉模型理解；
+- **耳朵**：持续听麦克风，做 VAD、唤醒词和离线语音识别；
+- **嘴巴**：把 DSH 的最终回复转成语音播报；
+- **本地小脑**：用 Ollama 做低延迟的前置确认、意图路由和语义判重。
+
+真正的主脑仍是 DSH 里配置的模型；会话、任务、工具执行都由 DSH 负责。sky-dive-dsh 不替代 DSH，而是补齐它的感官。
 
 ```text
-麦克风 → 16 kHz PCM → VAD/环境音门控 → 唤醒词 + 离线 ASR
-      → 本地小脑（Ollama）快速判断
-      → DSH 当前会话执行任务
-      → 最终回复回传 Voice Ring → TTS 播报
+屏幕/窗口 ── 眼睛（视觉模型） ─┐
+麦克风     ── 耳朵（ASR/VAD）  ─┼→ 本地小脑（Ollama）→ DSH（主脑/工具）
+DSH 最终回复 ───────────────────→ 嘴巴（TTS）────────→ 扬声器
 ```
 
-语音命令会注入当前 DSH 会话；语音不会替代或绕过 DSH 的会话、模型和工具。Voice Ring 负责耳朵、嘴巴、本地小脑和直播伴侣互动。
+## 三个感官、模型与小脑
 
-## 功能
+| 部位 | 负责什么 | 默认模型 / 引擎 | 说明 |
+|---|---|---|---|
+| **眼睛** | 屏幕/窗口截图、图像理解、视觉问答 | Ollama `qwen3.5:4b`（视觉语言模型） | 支持 OpenAI 兼容视觉模型；图片只发给配置的模型服务 |
+| **耳朵** | 麦克风采集、VAD、唤醒词、离线 ASR | sherpa-onnx Paraformer-small；Silero VAD；Bloom 环境音过滤 | 唤醒词后内容进入对话；语音输入输出都在本机处理 |
+| **嘴巴** | DSH 回复转语音、长文分段、打断旧播报 | Edge TTS `zh-CN-XiaoxiaoNeural`（默认，在线） | 可切换 Windows SAPI 离线回退或本地 VITS；会清理 Markdown |
+| **本地小脑** | 前置确认、意图路由、语义判重、短回复 | Ollama `qwen3.5:4b`（文本） | 本地模型不可用时降级到 Voice Ring 模型配置 |
+| **主脑** | 会话、任务、工具调用 | 你在 DSH 中配置的模型 | sky-dive-dsh 不接管主脑 |
 
-- **唤醒词**：默认“小D”，支持近音/常见 ASR 误识别形式；唤醒词后才是发送给 DSH 的内容。
-- **离线语音识别**：sherpa-onnx Paraformer-small，适用 Windows CPU。
-- **语音输入前端**：64 块环形缓存、Silero VAD、Bloom 环境音过滤、3 秒时效和 300 毫秒去重，避免机器噪声和上一轮唤醒词误触发。
-- **DSH 语音桥**：识别后先把语音命令追加到当前 DSH 会话；DSH 正在执行时新语音会取消当前回合并发起新指令。命令完成后，最终回复回传 Voice Ring 播报。
-- **本地小脑**：Ollama `qwen3.5:4b` 负责前置确认、语义判重、意图路由和直播观众识别兜底；本地模型不可用时自动回退。
-- **TTS**：Edge 神经语音（默认，需联网）、Windows SAPI 离线回退、可选本地 VITS；支持长回复分段队列、打断旧播报和清理 Markdown。
-- **直播伴侣互动**：读取直播伴侣“互动消息”中的“来了”提示，自动播报新观众欢迎词，30 秒冷却；使用本地视觉/Windows OCR，失败时回退。
-- **暖场问答**：默认关闭。打开后冷场超过 5 秒，小脑向用户提问；用户真实声音回答会立即打断播报并进入本地问答。
-- **设置与隐私**：API Key 使用 Windows DPAPI 加密；语音桥只绑定 `127.0.0.1`；运行数据不随仓库发布。
-- **DSH 插件**：`dsh-plugin/` 提供本地 DSH 插件包，负责启动/停止 Voice Ring 后端。
+> 眼睛和小脑默认共用同一个 `qwen3.5:4b`，但调用方式不同：眼睛传图片，小脑处理文本。
+
+## 能力
+
+### 眼睛
+
+- 捕获全屏或指定窗口，也可以直接分析已有图片。
+- 默认调用本地 Ollama 视觉模型；也可以切换到 OpenAI 兼容视觉模型。
+- 支持窗口/屏幕裁切、缩放、对比度调整和灰度处理。
+- 视觉模型不可用时，部分文字面板识别可回退到 Windows OCR。
+
+### 耳朵
+
+- 默认唤醒词是“小D”，兼容近音和常见 ASR 误识别形式。
+- 16 kHz PCM、VAD、64 块环形缓存、Bloom 环境音过滤。
+- 3 秒时效和 300 毫秒去重，避免机器噪声和上一轮唤醒词误触发。
+- 唤醒词之后的内容才发送给 DSH。
+
+### 嘴巴
+
+- 默认 Edge 神经语音，音色默认 `zh-CN-XiaoxiaoNeural`。
+- 支持 Windows SAPI 离线回退和可选的本地 VITS 离线模型。
+- 支持长回复分段、打断旧播报、清理 Markdown 和代码块。
+- 新语音命令会中断旧语音和当前 DSH 回合，然后开始新指令。
+
+### DSH 集成
+
+- `dsh-plugin/` 是 DSH 本地插件包，负责启动和停止 Voice Ring 后端。
+- 语音命令会注入当前 DSH 会话；DSH 正在执行时，新语音会取消当前回合并注入新指令。
+- DSH 的最终回复会回传 sky-dive-dsh，由嘴巴播报。
+- 语音桥只绑定 `127.0.0.1:8765`，不提供远程写入接口。
 
 ## 环境要求
 
 - Windows 10/11
 - Python 3.10+（已在 Python 3.12 上测试）
-- 麦克风
+- 麦克风（耳朵输入）
+- Windows 屏幕/窗口访问权限（眼睛输入）
 - DSH 桌面版（用于插件集成）
-- [Ollama](https://ollama.com/) 和 `qwen3.5:4b` 模型（本地小脑/视觉）
-- 网络连接：访问你配置的 DSH 模型服务；使用 Edge TTS 时需要访问 Edge 语音服务
-- 可选：NVIDIA GPU（本地 Ollama 推理更快）
+- [Ollama](https://ollama.com/) 和 `qwen3.5:4b` 模型（眼睛 + 本地小脑）
+- 网络连接：DSH 主模型、Edge TTS，或你选择的远程视觉模型
+- 可选：NVIDIA GPU（本地 Ollama 和视觉模型更快）
 
-> 本仓库不包含模型文件。ASR/VAD 模型和 Ollama 模型需要本地准备，详见下文。
+> 模型文件不随仓库分发。耳朵模型、Ollama 视觉/文本模型和 TTS 模型都需要本地准备。
 
 ## 安装
 
-### 1. Python 依赖
+### 1. 获取代码和 Python 依赖
 
 ```powershell
 git clone https://github.com/hzhfjfj/sky-dive-dsh.git sky-dive-dsh
-cd voice-ring-cerebellum
+cd sky-dive-dsh
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-### 2. 下载 ASR/VAD 模型
+### 2. 下载耳朵模型（ASR / VAD）
 
-将以下文件放到项目的 `models/` 目录：
+耳朵使用 sherpa-onnx 的 Paraformer-small 和 Silero VAD。把文件放到：
 
 ```text
 models/
@@ -63,80 +97,181 @@ models/
     silero_vad.onnx
 ```
 
-模型文件不随仓库分发。sherpa-onnx 的官方模型发布页提供 Paraformer-small（中文）和 Silero VAD 资源，下载后按上面的目录结构放置即可。请遵守各模型自带的许可证。
+可以直接下载官方发布资源：
 
-### 3. 准备本地小脑（Ollama）
+- [sherpa-onnx-paraformer-zh-small-2024-03-09.tar.bz2](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-paraformer-zh-small-2024-03-09.tar.bz2)
+- [silero_vad.onnx](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx)
+
+PowerShell 示例：
 
 ```powershell
-ollama pull qwen3.5:4b
+curl.exe -L -o asr.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-paraformer-zh-small-2024-03-09.tar.bz2
+tar -xjf asr.tar.bz2
+New-Item -ItemType Directory -Force -Path models\asr, models\vad | Out-Null
+Copy-Item .\sherpa-onnx-paraformer-zh-small-2024-03-09\model.int8.onnx models\asr\
+Copy-Item .\sherpa-onnx-paraformer-zh-small-2024-03-09\tokens.txt models\asr\
+curl.exe -L -o models\vad\silero_vad.onnx https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
 ```
 
-Ollama 默认监听 `http://127.0.0.1:11434`；如果使用别的地址，在插件配置里修改 `cerebellumHost`。
+模型目录也可以通过 `--models-dir` 或环境变量 `VOICE_RING_MODELS` 指定。
 
-### 4. 安装 DSH 插件
+### 3. 安装 DSH 插件
 
-1. 在 DSH 中停用旧的 Voice Ring 语音插件（同一时间只允许一个 Voice Ring 后端占用麦克风和 8765 端口）。
-2. 在 DSH 的插件管理里选择“添加本地插件”，选择本仓库的 `dsh-plugin/` 目录；或者用 DSH 的插件管理器安装这个本地目录。
-3. 启用的插件行名为 `voice-ring-cerebellum`。默认配置会启动 Voice Ring 后端，监听 `127.0.0.1:8765`。
-4. 插件配置项：
+1. 停用其他会占用麦克风或 `8765` 端口的语音后端。
+2. 在 DSH 的插件管理里选择“添加本地插件”，选择本仓库的 `dsh-plugin/` 目录。
+3. 启用插件。插件行内部的兼容标识为 `voice-ring-cerebellum`；它是当前后端入口。
+4. 确认以下插件配置：
 
    | 配置 | 默认值 | 说明 |
    |---|---|---|
-   | `projectDir` | `dsh-plugin/` 的上级目录 | Voice Ring 项目目录 |
+   | `projectDir` | `dsh-plugin/` 的上级目录 | sky-dive-dsh 项目目录 |
    | `pythonExe` | `.venv\Scripts\python.exe`（相对 `projectDir`） | 安装依赖的 Python |
-   | `cerebellumModel` | `qwen3.5:4b` | 本地小脑模型 |
+   | `cerebellumModel` | `qwen3.5:4b` | 本地小脑 / 集成视觉模型 |
    | `cerebellumHost` | `http://127.0.0.1:11434` | Ollama 地址 |
-   | `cerebellumEnabled` | `true` | 是否使用本地小脑 |
-   | `dataDir` | 空（使用用户数据目录） | 可选数据目录 |
+   | `cerebellumEnabled` | `true` | 是否启用本地小脑 |
+   | `dataDir` | 空（使用用户数据目录） | 可选的数据目录 |
 
-   如果插件不是以链接方式放在仓库目录里，请把 `projectDir` 和 `pythonExe` 明确设为本机路径。
+   如果插件不是以链接方式放在仓库里，请把 `projectDir` 和 `pythonExe` 明确设为本机路径。
 
-### 5. 配置模型和 TTS
+## 模型配置
 
-设置保存在用户数据目录（Windows 默认 `%LOCALAPPDATA%\VoiceRingPython\settings.json`）。可以通过 Voice Ring 的图形界面修改，也可以由 DSH 插件启动后使用默认设置：
+### 主脑：在 DSH 里配置
 
-- DSH 主模型由 DSH 自己负责，不需要在 Voice Ring 里再填一次。
-- 本地小脑默认使用 Ollama；不需要云端 API Key。
-- 前置确认在本地小脑不可用时会回退到 Voice Ring 配置的模型；可使用环境变量 `DEEPSEEK_API_KEY` 或 `OPENAI_API_KEY`。
-- TTS 默认使用 Edge 语音；可在设置中切换 SAPI 或本地 VITS。
-- 暖场默认关闭，可以在 DSH 插件状态浮窗或图形界面里打开。
+sky-dive-dsh 不保存、不接管 DSH 的主模型。请在 DSH 的模型设置里选择你的主模型；sky-dive-dsh 只负责把耳朵听到的内容送进当前 DSH 会话，并把最终回复交给嘴巴。
 
-## 运行
+### 本地小脑：Ollama 文本模型
 
-正常使用时不需要手动启动后端，启用 DSH 插件即可。也可以无界面启动：
+默认模型是 `qwen3.5:4b`：
 
 ```powershell
-.\.venv\Scripts\python.exe -m voice_ring --dsh-mode --watch-stdin --dsh-port 8765
+ollama pull qwen3.5:4b
+ollama serve
 ```
 
-语音桥接口只在本机可用：
+Ollama 默认地址是 `http://127.0.0.1:11434`。在 DSH 插件配置里修改：
 
-```text
-127.0.0.1:8765/status
-127.0.0.1:8765/pending?since=...
-127.0.0.1:8765/reply
+- `cerebellumModel`：本地小脑模型名；
+- `cerebellumHost`：Ollama 地址；
+- `cerebellumEnabled`：设为 `false` 可关闭本地小脑。
+
+也可以在启动后端前设置环境变量：
+
+```powershell
+$env:VOICE_RING_CEREBELLUM_ENABLED = "1"
+$env:VOICE_RING_CEREBELLUM_MODEL = "qwen3.5:4b"
+$env:VOICE_RING_CEREBELLUM_HOST = "http://127.0.0.1:11434"
 ```
 
-听到提示后，对麦克风说：
+换本地小脑模型时，先 `ollama pull <模型名>`，再修改 `cerebellumModel` 并重启 DSH 插件。本地小脑不可用时，前置确认会回退到 Voice Ring 设置里的模型配置（可使用 `DEEPSEEK_API_KEY` 或 `OPENAI_API_KEY`）。
+
+### 眼睛：视觉模型
+
+默认使用 Ollama 的 `qwen3.5:4b` 看图片。也可以使用 OpenAI 兼容的视觉接口。
+
+命令行示例：
+
+```powershell
+# 列出可见窗口
+.\.venv\Scripts\python.exe -m vision_eye windows
+
+# 截取窗口
+.\.venv\Scripts\python.exe -m vision_eye capture --window "窗口标题" --out shots\screen.png
+
+# 让本地视觉模型看图
+.\.venv\Scripts\python.exe -m vision_eye ask --image shots\screen.png --task describe --model qwen3.5:4b
+
+# 使用 OpenAI 兼容视觉模型
+.\.venv\Scripts\python.exe -m vision_eye ask --provider openai `
+  --base-url "https://example.com/v1" --model "vision-model" --api-key "your-key" `
+  --image shots\screen.png --task describe
+```
+
+眼睛的 CLI 配置可通过环境变量设置：
+
+| 环境变量 | 说明 |
+|---|---|
+| `VISION_EYE_PROVIDER` | `ollama` 或 `openai` |
+| `VISION_EYE_MODEL` | 视觉模型名，默认 `qwen3.5:4b` |
+| `VISION_EYE_BASE_URL` | OpenAI 兼容接口地址 |
+| `VISION_EYE_API_KEY` | OpenAI 兼容接口密钥 |
+| `OLLAMA_HOST` | Ollama 地址，默认 `http://127.0.0.1:11434` |
+
+DSH 插件启动的后端在做集成画面读取时，使用的是插件里的 `cerebellumModel` 和 `cerebellumHost`；如果只改 `VISION_EYE_MODEL`，只影响独立运行的 `vision_eye` CLI。独立 CLI 与后端都只把图片发给配置的视觉服务，Windows OCR 只在文字面板读取失败时兜底。
+
+### 耳朵：离线 ASR / VAD
+
+耳朵模型就是上面 `models/asr` 和 `models/vad` 里的文件。它不调用云端接口，配置入口是：
+
+- 默认项目目录下的 `models/`；
+- `--models-dir` 命令行参数；
+- 环境变量 `VOICE_RING_MODELS`。
+
+ASR 使用的是 sherpa-onnx Paraformer-small（中文，CPU）；VAD 使用 Silero。唤醒词由 ASR 文本和拼音规则匹配，不依赖额外的云端唤醒服务。
+
+### 嘴巴：TTS 引擎和模型
+
+嘴巴配置保存在用户数据目录（Windows 默认 `%LOCALAPPDATA%\VoiceRingPython\settings.json`）。可以在停用 DSH 插件后运行 Voice Ring 界面修改：
+
+```powershell
+.\.venv\Scripts\python.exe -m voice_ring
+```
+
+也可以编辑设置文件中的 TTS 部分：
+
+```json
+{
+  "tts_enabled": true,
+  "tts": {
+    "provider": "edge",
+    "voice": "zh-CN-XiaoxiaoNeural",
+    "rate": "+0%"
+  }
+}
+```
+
+- `provider`：`edge`（Edge 神经语音，需联网）、`sapi`（Windows 离线语音）、`local`（本地 VITS，离线）；
+- `voice`：Edge 音色，例如 `zh-CN-XiaoxiaoNeural`、`zh-CN-YunxiNeural`；
+- `rate`：语速，例如 `+0%`、`+10%`、`-10%`。
+
+本地 VITS 是可选的：把 `vits-icefall-zh-aishell3` 模型放到 `%LOCALAPPDATA%\VoiceRingPython\models\tts\vits-icefall-zh-aishell3\`，确认其中包含 `model.onnx`、`lexicon.txt`、`tokens.txt`（以及可选的 `date.fst`、`phone.fst`、`number.fst`），然后把 `provider` 改为 `local`。Edge 或本地 VITS 失败时会自动回退到 SAPI。修改 TTS 配置后需要重启 DSH 插件或 Voice Ring 后端。
+
+## 运行和使用
+
+启用 DSH 插件后，后端会自行启动；不需要手动运行语音服务。然后：
 
 ```text
 小D + 你想交给 DSH 的任务
 ```
 
-## 数据与配置
+耳朵识别后，本地小脑做快速判断，DSH 在当前会话执行任务；DSH 执行过程中，新语音会取消当前回合并开始新指令；最终回复会通过嘴巴播报。
 
-- 数据目录：`%LOCALAPPDATA%\VoiceRingPython`（也可用 `--data-dir` 或 `VOICE_RING_DATA` 覆盖）
-- 模型目录：`models/`（也可用 `--models-dir` 或 `VOICE_RING_MODELS` 覆盖）
+也可以手动启动后端（用于调试）：
+
+```powershell
+.\.venv\Scripts\python.exe -m voice_ring --dsh-mode --watch-stdin --dsh-port 8765
+```
+
+眼睛是独立感官模块，不需要启动语音后端就可以使用：
+
+```powershell
+.\.venv\Scripts\python.exe -m vision_eye --help
+```
+
+## 数据与隐私
+
+- 数据目录：`%LOCALAPPDATA%\VoiceRingPython`（可用 `--data-dir` 或 `VOICE_RING_DATA` 覆盖）
+- 模型目录：`models/`（可用 `--models-dir` 或 `VOICE_RING_MODELS` 覆盖）
 - 日志和环境音库：在数据目录中
-- API Key：使用 Windows DPAPI 加密存储，不会写入仓库；也可通过环境变量提供
-- DSH 语音桥：只监听 `127.0.0.1`，不提供远程写入接口
+- API Key：使用 Windows DPAPI 加密存储，也可以使用环境变量；不会写入仓库
+- 眼睛会把截图发给配置的视觉模型；耳朵的离线识别在本地完成；Edge TTS 会把待朗读文本发给 Edge 语音服务；SAPI 和本地 VITS 离线完成
+- 语音桥只监听 `127.0.0.1`；运行数据、模型、截图和报告不随仓库发布
 
 ## 目录
 
 ```text
-voice_ring/       语音识别、环形缓存、TTS、本地小脑、DSH 桥、设置和运行时
-vision_eye/       屏幕捕获、直播面板识别、视觉模型适配
-dsh-plugin/       DSH 插件（Host 侧启动后端）
+voice_ring/       耳朵、嘴巴、本地小脑、DSH 桥、设置和运行时
+vision_eye/       眼睛：屏幕捕获、图像理解、视觉模型适配
+dsh-plugin/       DSH 插件（Host 侧启动 Voice Ring 后端）
 tests/            自动化测试
 tools/            本地辅助脚本
 ```
@@ -147,20 +282,14 @@ tools/            本地辅助脚本
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-测试大量使用假 ASR/假模型/假 TTS；需要真实模型文件或真实硬件的测试会在条件不满足时跳过。
-
-## 安全与隐私
-
-- Voice Ring 会持续使用麦克风；直播伴侣识别会读取屏幕截图。请只在信任的本机上运行。
-- 语音命令会进入当前 DSH 会话，并可能由 DSH 调用工具执行任务；请确认当前会话和权限设置正确。
-- 远程模型/TTS 服务只接收你配置并使用的内容；API Key 请使用环境变量或设置界面保存，不要提交到 Git。
-- 直播观众昵称、欢迎词和屏幕内容不会上传到本仓库；运行数据、截图和报告已从仓库排除。
+测试大量使用假 ASR、假模型和假 TTS；需要真实模型文件或硬件的测试会在条件不满足时跳过。
 
 ## 说明
 
-- 本仓库当前只包含 **DSH 版**；WorkBuddy 桌面版适配、本地声音克隆实验和第三方模型/配置不在此仓库。
+- 项目对外名称是 **sky-dive-dsh**；内部 Python 包名仍为 `voice_ring`，DSH 插件内部的兼容标识仍为 `voice-ring-cerebellum`。数据目录沿用 `%LOCALAPPDATA%\VoiceRingPython`，以保持旧配置可用。
 - 第三方组件（sherpa-onnx、Ollama、edge-tts、PySide6 等）遵循各自的许可证。
-- 暖场问答、本地小脑和直播伴侣在本地模型未就绪时会降级，不会阻止 DSH 插件启动。
+- 本仓库是 DSH 版；其他桌面平台适配不在此仓库。
+- 本仓库不包含 ASR/VAD、Ollama、VITS 等模型文件，也不包含 API Key 或运行数据。
 
 ## 许可证
 

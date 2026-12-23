@@ -2,7 +2,7 @@
   "name": "@local/dsh-voice-ring-cerebellum",
   "version": "1.0.0",
   "private": true,
-  "description": "sky-dive-dsh: Voice Ring with a local cerebellum for DSH - wake-word voice input, neural TTS, local pre-ack, semantic duplicate checks and vision-based live viewer recognition.",
+  "description": "sky-dive-dsh: Sky Dive's DSH sensory layer - eyes, ears, mouth and local cerebellum. This DSH plugin owns the Voice Ring backend.",
   "type": "module",
   "exports": {
     ".": "./index.js",

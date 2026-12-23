@@ -1,46 +1,41 @@
-# Voice Ring 小脑 DSH 插件
+# sky-dive-dsh DSH 插件
 
-DSH 版 Voice Ring 插件：用本地小脑增强 Voice Ring，并完整保留其 DSH 语音桥功能。
+Sky Dive 的 DSH 版插件：给 DSH 加上眼睛、耳朵、嘴巴和本地小脑。插件负责启动、停止 sky-dive-dsh 后端；内部兼容标识仍为 `voice-ring-cerebellum`。
 
-## 保留的原有功能
+## 提供什么
 
-- 唤醒词语音输入，语音命令自动发送到当前 DSH 会话
-- DSH 正在执行时，新语音打断当前回合
-- DSH 最终回复回传 Voice Ring，用已配置的 TTS（Edge / 本地 VITS / SAPI）播报
-- 前置确认、正文语义判重、长正文分段队列、TTS 优先级
-- 直播伴侣互动消息欢迎词、30 秒冷却、欢迎词优先插播
-- 右侧状态面板和详细状态
-- 原有设置和数据目录保留（`127.0.0.1:8765`，`%LOCALAPPDATA%\VoiceRingPython`）
+- **耳朵**：麦克风采集、VAD、唤醒词和离线 ASR（sherpa-onnx Paraformer-small）。
+- **嘴巴**：把 DSH 最终回复交给 TTS 播报（Edge / SAPI / 可选本地 VITS），支持分段、打断和 Markdown 清理。
+- **本地小脑**：Ollama `qwen3.5:4b` 生成前置确认、快速路由和语义判重；不可用时降级到 Voice Ring 模型配置。
+- **眼睛**：同一项目的 `vision_eye/` 模块提供屏幕捕获和视觉模型适配；本插件启动的后端在读取画面时使用 `cerebellumModel` / `cerebellumHost` 配置的 Ollama 视觉模型。
+- **DSH 桥**：把识别到的语音命令注入当前 DSH 会话；DSH 正在执行时，新语音会取消当前回合并开始新指令；最终回复回传 Voice Ring。
+- **状态与设置**：右侧状态面板和数据目录沿用原有实现（`127.0.0.1:8765`，`%LOCALAPPDATA%\VoiceRingPython`）。
 
-## 小脑替换
+## 依赖
 
-本地小脑可用时，优先使用它：
-
-- **前置确认**：本地 Qwen3.5 文本小脑生成，替代配置模型调用；不可用时回退旧模型。
-- **正文语义判重**：本地小脑判断正文是否只是在重复提前回复；不可用时回退旧逻辑。
-- **直播观众识别**：本地视觉小脑读取互动消息面板，替代 Windows OCR 作为主识别；本地小脑未就绪或读取失败时回退 OCR。
-- **耳朵**：保留旧的完整唤醒词/降噪/环缓存识别链。
-- **主模型 / DSH / TTS**：继续由 DSH 与 Voice Ring 的配置承担。
-
-本地模型服务由外部 Ollama 提供（默认 `qwen3.5:4b`，`http://127.0.0.1:11434`）。插件启动后会后台预热本地模型；预热期间继续使用旧实现。Ollama 离线时不会启动失败，只是自动回退。
+- Windows 10/11、Python 3.10+（本仓库的 `.venv`）
+- `models/asr` 和 `models/vad` 中的耳朵模型
+- Ollama 和 `qwen3.5:4b`（本地小脑 + 视觉）
+- DSH 桌面版
 
 ## 安装形态
 
-本插件自带 Voice Ring 后端。启用前停用其他 Voice Ring 语音插件，避免两个后台争用 8765 端口和麦克风。
+本插件自带语音后端。启用前停用其他占用麦克风或 `8765` 端口的语音插件，避免争用端口和麦克风。
 
-配置项：
+插件配置项：
 
-- `projectDir`：新项目目录
-- `pythonExe`：新项目虚拟环境的 Python
-- `cerebellumModel`：本地小脑模型（默认 `qwen3.5:4b`）
-- `cerebellumHost`：本地 Ollama 地址（默认 `http://127.0.0.1:11434`）
-- `cerebellumEnabled`：是否启用本地小脑（默认 true）
+- `projectDir`：sky-dive-dsh 项目目录（默认是本插件目录的上级目录）
+- `pythonExe`：项目的 Python（默认 `.venv\Scripts\python.exe`，相对 `projectDir`）
+- `cerebellumModel`：本地小脑 / 集成视觉模型（默认 `qwen3.5:4b`）
+- `cerebellumHost`：Ollama 地址（默认 `http://127.0.0.1:11434`）
+- `cerebellumEnabled`：是否启用本地小脑（默认 `true`）
+- `dataDir`：可选数据目录
 
-后台会启动新的 Voice Ring 后端；如果 8765 已经有桥在运行，则附着而不重复启动。
+后台会启动 Voice Ring 后端；如果 `8765` 已经有桥在运行，则附着而不重复启动。
 
-## 注意事项
+## 注意
 
-- 需要新项目的 Python 依赖、模型文件、麦克风和 Windows。
-- 本地小脑预热需要时间；冷启动期间前置确认和正文判重回退到旧模型，直播识别回退 OCR。
-- 本地小脑语义判重只对较短正文使用模型；长正文按原分段队列播报。
-- 新插件没有新增“停止/取消”语音词，也没有改变 TTS/主模型实现。
+- 本地小脑和视觉模型预热需要时间；冷启动期间会回退到兼容实现或 Windows OCR。
+- 语义判重只对较短正文使用本地模型；长正文仍按分段队列播报。
+- 插件不保存 DSH 主模型配置；主模型、会话和工具执行由 DSH 负责。
+- 详细模型配置见仓库根目录的 README。
