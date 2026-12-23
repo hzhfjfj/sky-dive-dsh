@@ -1048,7 +1048,7 @@ window.__ModuleLoader__.load({
           },
           h('span', { style: STATUS_STYLES.dragHandle, 'aria-hidden': true }, '⋮⋮'),
           h('span', { style: STATUS_STYLES.dot(dotTone), title: bridgeLabel }),
-          h('strong', { style: STATUS_STYLES.brand }, 'Voice Ring 小脑'),
+          h('strong', { style: STATUS_STYLES.brand }, 'sky-dive-dsh'),
           h('span', { style: STATUS_STYLES.badge }, bridgeLabel),
           h('span', { style: STATUS_STYLES.badge }, sessionLabel),
           inputStalled
@@ -1305,7 +1305,7 @@ window.__ModuleLoader__.load({
               name: 'shell.overlay',
               id: 'voice-ring-cerebellum-status',
               order: 95,
-              label: 'Voice Ring 小脑',
+              label: 'sky-dive-dsh',
             },
             VoiceRingStatusOverlay,
           ),

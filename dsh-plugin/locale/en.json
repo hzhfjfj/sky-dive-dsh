@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Voice Ring with cerebellum",
-    "description": "New Voice Ring plugin that replaces the old voice bridge while keeping its full functionality: wake-word voice input, DSH bridge, interruption, neural TTS, live-viewer welcomes and the status panel. Local cerebellum substitutes for pre-action acknowledgement, semantic duplicate checks and live vision recognition where it can. Disable this plugin to stop the backend."
+    "title": "sky-dive-dsh",
+    "description": "Sky Dive's DSH edition: gives DSH eyes (vision), ears (offline ASR), a mouth (TTS) and a local cerebellum (Ollama). Owns the Voice Ring backend."
   }
 }
