@@ -155,6 +155,7 @@ B站简介建议：
 ## Checklist
 
 - [ ] Publish v1.2.0 release and use the latest tag in posts.
+- [x] Submit to the DSH Hub catalog: https://github.com/coderPerseus/dsh-hub/issues/128
 - [ ] Pin the release / repository where appropriate.
 - [ ] Post to DSH / Sky Dive community first; answer real questions.
 - [ ] Share the demo and English README in international communities.
