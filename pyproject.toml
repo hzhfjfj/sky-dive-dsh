@@ -3,9 +3,9 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "voice-ring-cerebellum"
+name = "sky-dive-dsh"
 version = "1.1.0"
-description = "Voice Ring with local cerebellum: wake-word ASR, TTS, live companion and DSH bridge for Windows"
+description = "sky-dive-dsh: Voice Ring cerebellum for DSH - wake-word ASR, TTS, live companion and local Ollama brain (Windows)"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [

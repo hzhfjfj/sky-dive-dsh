@@ -1,4 +1,6 @@
-# Voice Ring 小脑（DSH 版）
+# sky-dive-dsh
+
+Voice Ring 小脑的 DSH 语音插件与本地运行时。
 
 Windows 10/11 上的本地语音对话前端，作为 DeepSeek Harness（DSH）的语音插件运行：
 
@@ -41,7 +43,7 @@ Windows 10/11 上的本地语音对话前端，作为 DeepSeek Harness（DSH）�
 ### 1. Python 依赖
 
 ```powershell
-git clone https://github.com/hzhfjfj/dsh-voice-ring-cerebellum.git voice-ring-cerebellum
+git clone https://github.com/hzhfjfj/sky-dive-dsh.git sky-dive-dsh
 cd voice-ring-cerebellum
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip

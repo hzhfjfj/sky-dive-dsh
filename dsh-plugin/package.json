@@ -2,7 +2,7 @@
   "name": "@local/dsh-voice-ring-cerebellum",
   "version": "1.0.0",
   "private": true,
-  "description": "Voice Ring with a local cerebellum: wake-word voice input, neural TTS, local pre-ack, semantic duplicate checks and vision-based live viewer recognition for DSH.",
+  "description": "sky-dive-dsh: Voice Ring with a local cerebellum for DSH - wake-word voice input, neural TTS, local pre-ack, semantic duplicate checks and vision-based live viewer recognition.",
   "type": "module",
   "exports": {
     ".": "./index.js",
