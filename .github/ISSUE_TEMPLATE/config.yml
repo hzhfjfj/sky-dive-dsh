@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Installation troubleshooting
+    url: https://github.com/hzhfjfj/sky-dive-dsh/blob/main/README.md#安装踩坑与排查
+    about: Check the DSH install, .venv/models, and profile config pitfalls first.
+  - name: Security report
+    url: https://github.com/hzhfjfj/sky-dive-dsh/security/advisories/new
+    about: Report vulnerabilities privately, not in a public issue.

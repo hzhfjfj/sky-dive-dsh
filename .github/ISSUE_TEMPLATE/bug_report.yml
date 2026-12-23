@@ -1,0 +1,85 @@
+name: Bug report
+description: Something is broken in sky-dive-dsh
+title: "[Bug]: "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please remove API keys, private screenshots, and
+        personal data from logs before posting.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what actually happened?
+      placeholder: Describe the bug and how it affects you.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Release tag or commit hash.
+      placeholder: v1.2.0 / main @ commit
+    validations:
+      required: true
+
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 23H2
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install the DSH plugin?
+      options:
+        - Git repository URL
+        - Local directory (dsh-plugin)
+        - Not installed / CLI only
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: config
+    attributes:
+      label: Relevant plugin config
+      description: projectDir, pythonExe (paths may be redacted), cerebellumModel, and other non-secret settings.
+      render: yaml
+
+  - type: textarea
+    id: status
+    attributes:
+      label: Backend status / logs
+      description: Output of http://127.0.0.1:8765/status and the relevant log lines, with private data removed.
+      render: text
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I disabled old Voice Ring plugins before testing.
+          required: false
+        - label: I checked that .venv, models/asr, and models/vad exist.
+          required: false
+        - label: I removed API keys and private data from logs.
+          required: true

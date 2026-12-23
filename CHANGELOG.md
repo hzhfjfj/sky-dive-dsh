@@ -1,0 +1,93 @@
+# Changelog
+
+All notable changes to this project are documented here. Versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [1.2.0] - 2026-12-23
+
+### Added
+
+- **One-click Windows setup** (`setup.ps1` / `setup.bat`): creates `.venv`, installs
+  Python dependencies, downloads the Paraformer-small ASR model and Silero VAD
+  model, and checks/pulls the Ollama model. DSH plugin installation remains a
+  UI step by design.
+- **30-second demo**: `docs/demo.mp4` (with English voiceover), `docs/demo.gif`,
+  and `docs/demo-poster.png`. The demo uses real local-vision, offline-ASR,
+  local-cerebellum pre-ack, and Edge TTS outputs; see `docs/DEMO.md`.
+- **English README** (`README.en.md`) with installation, model-configuration,
+  privacy, and troubleshooting coverage.
+- **GitHub Actions CI** for Windows tests (`.github/workflows/tests.yml`).
+- Project health files: `CONTRIBUTING.md`, `SECURITY.md`, issue templates, and
+  a pull-request template.
+- **Launch kit** (`docs/LAUNCH_KIT.md`) with ready-to-post copy for DSH,
+  LocalLLaMA, Show HN, V2EX, Zhihu, and Bilibili.
+
+### Changed
+
+- README now starts with demo media, CI/release/license badges, language links,
+  and the one-click setup path.
+- DSH final replies queue behind the pre-action acknowledgement instead of
+  interrupting it; late replies from an earlier turn are suppressed. A new user
+  voice command still interrupts old playback and the old DSH turn.
+- `README.md` installation section now includes the installer and links to the
+  expanded troubleshooting section.
+
+## [1.1.4] - 2026-12-23
+
+### Added
+
+- README “安装踩坑与排查” section covering the DSH bundle-install error,
+  missing `.venv`/models after a Git install, profile `cordis.patch.yml`
+  overrides, port/microphone conflicts, moved local checkouts, stale plugin
+  code, and missing models/Ollama.
+
+## [1.1.3] - 2026-12-23
+
+### Fixed
+
+- DSH final replies no longer cut off the local pre-action acknowledgement; they
+  queue behind current audio.
+- Final replies from a turn that existed before a new voice command are no
+  longer read aloud.
+- Added unit tests for queued announcements and stale-reply handling.
+
+### Changed
+
+- A new user voice command still interrupts old playback and the old DSH turn.
+- Windows SAPI fallback remains interruptive because it has no queue API.
+
+## [1.1.2] - 2026-12-23
+
+### Added
+
+- Repository root now declares the DSH bundle, so DSH can install directly from
+  the Git repository URL.
+
+### Fixed
+
+- “这个包没有声明组合包，不能作为插件管理” when installing from Git.
+
+## [1.1.1] - 2026-12-23
+
+### Added
+
+- Expanded DSH installation instructions and plugin naming alignment under
+  `sky-dive-dsh`.
+
+## [1.1.0] - 2026-12-23
+
+### Added
+
+- First public release.
+- Eyes (screen capture + vision models), ears (Paraformer-small ASR + Silero
+  VAD), mouth (Edge TTS / SAPI / optional local VITS), and local Ollama
+  cerebellum.
+- DSH plugin bridge and pre-action acknowledgement queue.
+- Windows setup and model documentation.
+
+[1.2.0]: https://github.com/hzhfjfj/sky-dive-dsh/releases/tag/v1.2.0
+[1.1.4]: https://github.com/hzhfjfj/sky-dive-dsh/releases/tag/v1.1.4
+[1.1.3]: https://github.com/hzhfjfj/sky-dive-dsh/releases/tag/v1.1.3
+[1.1.2]: https://github.com/hzhfjfj/sky-dive-dsh/releases/tag/v1.1.2
+[1.1.1]: https://github.com/hzhfjfj/sky-dive-dsh/releases/tag/v1.1.1
+[1.1.0]: https://github.com/hzhfjfj/sky-dive-dsh/releases/tag/v1.1.0

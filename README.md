@@ -1,6 +1,16 @@
 # sky-dive-dsh
 
+中文 | [English](README.en.md)
+
+[![tests](https://github.com/hzhfjfj/sky-dive-dsh/actions/workflows/tests.yml/badge.svg)](https://github.com/hzhfjfj/sky-dive-dsh/actions/workflows/tests.yml)
+[![release](https://img.shields.io/github/v/release/hzhfjfj/sky-dive-dsh)](https://github.com/hzhfjfj/sky-dive-dsh/releases/latest)
+[![license](https://img.shields.io/github/license/hzhfjfj/sky-dive-dsh)](LICENSE)
+
 **Sky Dive 的 DSH 版：给 DSH 装上眼睛、耳朵、嘴巴和本地小脑。**
+
+[![30 秒功能演示](docs/demo.gif)](docs/demo.mp4)
+
+▶ **[查看带声音的 30 秒演示](docs/demo.mp4)** · [演示说明](docs/DEMO.md)
 
 sky-dive-dsh 是 DSH 的感官层，不是一个只会听命令、念答案的语音助手。它让 DSH 同时具备视觉、听觉、发声和本地快速判断：
 
@@ -74,6 +84,27 @@ DSH 最终回复 ───────────────────→ �
 
 ## 安装
 
+### 0. 一键准备环境（推荐）
+
+在仓库根目录打开 PowerShell：
+
+```powershell
+.\setup.ps1
+```
+
+也可以双击 `setup.bat`。脚本会创建 `.venv`、安装 `requirements.txt`、下载 Paraformer-small ASR 和 Silero VAD 模型、检查/拉取 Ollama 的 `qwen3.5:4b`。如果本机安装了 `uv`，脚本优先用 `uv` 创建 Python 3.12 环境。
+
+常用开关：
+
+```powershell
+.\setup.ps1 -DryRun       # 只展示将要执行的操作
+.\setup.ps1 -SkipModels   # 跳过 ASR/VAD 模型下载
+.\setup.ps1 -SkipOllama   # 跳过 Ollama 检查
+.\setup.ps1 -SkipDeps     # 跳过 pip install
+```
+
+脚本**不会修改 DSH profile**；运行环境准备好后，仍按下面步骤在 DSH 的插件界面里添加 sky-dive-dsh。
+
 ### 1. 获取代码和 Python 依赖
 
 ```powershell
@@ -138,7 +169,21 @@ curl.exe -L -o models\vad\silero_vad.onnx https://github.com/k2-fsa/sherpa-onnx/
 3. 安装成功后，打开 sky-dive-dsh 插件配置，把 `projectDir` 指向第 1 步准备好的本地 sky-dive-dsh 目录（含 `.venv` 和 `models/` 的目录），`pythonExe` 指向 `.venv\Scripts\python.exe`（或绝对路径）。
 4. 启用插件并重启 DSH。如果之前装过旧版 `Voice Ring 小脑版` 插件，先停用它，避免两个后端争用麦克风和 `8765` 端口。
 
-#### 两种方式共用的配置
+#### 方式 C：DSH CLI
+
+如果你的 DSH 提供 CLI，也可以交给 DSH 的插件管理器安装（把 `desktop` 换成你的 profile 名，Web profile 通常是 `web`）：
+
+```powershell
+# Desktop profile
+npx @deepseek-ai/dsh plugin --profile desktop add github:hzhfjfj/sky-dive-dsh
+
+# Web profile
+npx @deepseek-ai/dsh plugin --profile web add github:hzhfjfj/sky-dive-dsh
+```
+
+CLI 安装同样不会安装 `.venv` 或模型，也不会自动填好 `projectDir`；安装后仍需按下面的配置指向本地准备好的目录。
+
+#### 三种方式共用的配置
 
 启用前停用其他会占用麦克风或 `8765` 端口的语音后端。确认以下插件配置：
 
@@ -381,6 +426,8 @@ vision_eye/       眼睛：屏幕捕获、图像理解、视觉模型适配
 dsh-plugin/       DSH 插件（Host 侧启动 Voice Ring 后端）
 tests/            自动化测试
 tools/            本地辅助脚本
+docs/             演示视频/预览图、演示说明、传播材料
+setup.ps1/.bat    Windows 一键准备脚本
 ```
 
 ## 测试
@@ -397,6 +444,9 @@ tools/            本地辅助脚本
 - 第三方组件（sherpa-onnx、Ollama、edge-tts、PySide6 等）遵循各自的许可证。
 - 本仓库是 DSH 版；其他桌面平台适配不在此仓库。
 - 本仓库不包含 ASR/VAD、Ollama、VITS 等模型文件，也不包含 API Key 或运行数据。
+- 传播文案和社区发布注意项见 [docs/LAUNCH_KIT.md](docs/LAUNCH_KIT.md)。
+
+如果这个项目帮你省了时间，欢迎点个 Star。
 
 ## 许可证
 
