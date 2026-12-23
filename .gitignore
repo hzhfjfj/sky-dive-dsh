@@ -1,0 +1,51 @@
+# Python caches / environments
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.uv-cache/
+*.egg-info/
+.pytest_cache/
+.pytest_runs/
+.pytest_tmp/
+.pytest_acl_probe/
+.pytest_run_probe/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Models and local runtime artifacts
+models/
+results/
+shots/
+build/
+dist/
+out/
+*.spec
+*.log
+*.pid
+*.state
+*.wav
+*.mp3
+
+# Secrets and local settings
+.env
+.env.*
+settings.json
+*.key
+*.pem
+*.crt
+credentials*
+secrets*
+
+# WorkBuddy desktop port is maintained separately and is not part of this DSH repository.
+workbuddy/
+tests/test_workbuddy_*.py
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Voice Ring with cerebellum",
+    "description": "New Voice Ring plugin that replaces the old voice bridge while keeping its full functionality: wake-word voice input, DSH bridge, interruption, neural TTS, live-viewer welcomes and the status panel. Local cerebellum substitutes for pre-action acknowledgement, semantic duplicate checks and live vision recognition where it can. Disable this plugin to stop the backend."
+  }
+}

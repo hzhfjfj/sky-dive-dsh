@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "voice-ring-cerebellum"
+version = "1.1.0"
+description = "Voice Ring with local cerebellum: wake-word ASR, TTS, live companion and DSH bridge for Windows"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "pillow>=11",
+  "pywin32>=308; sys_platform == 'win32'",
+  "numpy>=2.0",
+  "sounddevice>=0.5",
+  "soundfile>=0.14",
+  "sherpa-onnx>=2.0.4",
+  "pypinyin>=0.53",
+  "PySide6-Essentials>=6.8",
+  "edge-tts>=7.0",
+  "winrt-Windows.Media.Ocr>=4.0; sys_platform == 'win32'",
+  "winrt-Windows.Graphics.Imaging>=4.0; sys_platform == 'win32'",
+  "winrt-Windows.Storage.Streams>=4.0; sys_platform == 'win32'",
+  "winrt-Windows.Storage>=4.0; sys_platform == 'win32'",
+  "winrt-Windows.Globalization>=4.0; sys_platform == 'win32'",
+  "winrt-Windows.Foundation>=4.0; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+voice-ring = "voice_ring.app:main"
+
+[tool.setuptools.packages.find]
+include = ["voice_ring*", "vision_eye*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q -p no:cacheprovider"
