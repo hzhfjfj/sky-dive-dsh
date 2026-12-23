@@ -163,6 +163,83 @@ curl.exe -L -o models\vad\silero_vad.onnx https://github.com/k2-fsa/sherpa-onnx/
 
 在 DSH 插件管理中停用/移除插件即可。本地目录安装时，更新流程是停用插件 → 在本地仓库 `git pull` → 重新启用或重启 DSH；Git 仓库安装时，由 DSH 重新安装/更新该仓库。移动仓库目录后，需要重新添加本地插件或更新 `projectDir`。
 
+## 安装踩坑与排查
+
+### 1. 安装提示“这个包没有声明组合包，不能作为插件管理”
+
+原因通常是使用了旧版本仓库，或者选择了错误的目录：DSH 的 Git 仓库安装会读取仓库根目录的 `package.json`，并要求它声明 `dsh.bundle`。
+
+- 当前版本（`v1.1.2` 及以上）仓库根目录已经声明 DSH bundle，Git 仓库地址可以直接安装。
+- 如果仍看到该错误，请确认填的是 `https://github.com/hzhfjfj/sky-dive-dsh`，并重新安装/更新到最新版本。
+- 旧版本只能通过本地目录安装，选择包含 `package.json`、`cordis.patch.yml`、`index.js` 的那一层（仓库根目录或 `dsh-plugin/`）。
+
+### 2. 安装成功，但浮窗显示“状态请求超时”“后端未连接”或“TTS 关闭”
+
+最常见的原因是 **Git 安装只拿到插件源码，没有拿到 Python 环境和模型**：
+
+- Git 安装的包在 DSH 的 `node_modules/sky-dive-dsh` 下，其中没有 `.venv/` 和 `models/`。
+- 插件默认 `projectDir` 指向插件自身目录，默认 `pythonExe` 是 `.venv\Scripts\python.exe`；如果该目录没有 Python 环境，后端不会启动，浮窗就会一直显示状态请求超时。
+- 先用浏览器确认 `http://127.0.0.1:8765/status`。如果连接失败，说明后端没有启动。
+
+处理方式：
+
+1. 在本地准备一个完整的 sky-dive-dsh 目录（`.venv` 已安装依赖、`models/` 已放好）。
+2. 在 DSH 的 sky-dive-dsh 插件配置中设置：
+   - `projectDir`：这个本地目录的绝对路径；
+   - `pythonExe`：这个目录下的 `.venv\Scripts\python.exe`（或绝对路径）。
+3. 不要把这个 `projectDir` 指向 DSH 安装的 `node_modules\sky-dive-dsh`，除非你已经在那里另外安装了 `.venv` 和模型。
+4. 保存配置，重新启用插件或重启 DSH，再打开 `http://127.0.0.1:8765/status` 确认 `"listening": true`。
+
+### 3. 插件配置入口找不到，或配置改了不生效
+
+DSH 插件配置通常走插件设置界面；如果界面没有显示配置项，可以在当前 profile 的用户 patch 文件里添加覆盖项，然后重启 DSH。默认桌面 profile 的路径是：
+
+```text
+%USERPROFILE%\.dsh\profiles\desktop\cordis.patch.yml
+```
+
+在文件末尾加：
+
+```yaml
+- id: sky-dive-dsh
+  name: sky-dive-dsh
+  config:
+    projectDir: 'C:\path\to\sky-dive-dsh'
+    pythonExe: 'C:\path\to\sky-dive-dsh\.venv\Scripts\python.exe'
+    cerebellumModel: 'qwen3.5:4b'
+    cerebellumHost: 'http://127.0.0.1:11434'
+    cerebellumEnabled: true
+```
+
+注意：DSH 的匹配覆盖会**替换整个 config**，所以要把 `cerebellumModel`、`cerebellumHost`、`cerebellumEnabled` 一起写上，不能只写 `projectDir`。旧版插件名下的配置不会自动应用到新包名；新插件 id/包名是 `sky-dive-dsh`。修改前建议备份该文件。
+
+### 4. 8765 端口或麦克风被占用
+
+- 先停用旧的 **Voice Ring 小脑版**、旧 Voice Ring 语音桥，或其他会占用麦克风的语音插件。
+- 同一时间只运行一个 Voice Ring 后端；否则新插件可能附着到旧后端，或者两个后端争用麦克风。
+- 如果 `http://127.0.0.1:8765/status` 有响应但行为不对，检查占用 8765 的 Python 进程是否来自错误项目。
+
+### 5. 本地目录安装后移动了仓库
+
+本地目录安装会链接仓库目录。移动或重命名目录后，旧链接会失效：
+
+- 在 DSH 中移除并重新添加新的 `dsh-plugin/` 目录；或者
+- 在插件配置里更新 `projectDir` 和 `pythonExe`，然后重启插件。
+
+### 6. 修改插件代码或更新后没有生效
+
+- 修改 **Python 后端**后，需要重启 Voice Ring 后端（或重新启用插件）。
+- 修改 **DSH 前端插件**后，需要刷新 DSH 页面或重启 DSH。
+- Git 仓库安装的更新，需要通过 DSH 重新安装/更新该仓库；只改本地 `node_modules` 下的文件不会更新插件包。
+- Git 安装不会补齐 `.venv` 和 `models/`；每次更新后确认 `projectDir` 仍指向准备好的本地目录。
+
+### 7. 后端起不来、没有耳朵或小脑未启用
+
+- 检查 `pythonExe` 是否存在，以及 `.venv` 中是否装好 `requirements.txt`。
+- 检查 `models/asr/model.int8.onnx`、`models/asr/tokens.txt`、`models/vad/silero_vad.onnx` 是否存在。
+- 检查 Ollama 是否在运行：`http://127.0.0.1:11434`；本地小脑模型是否已拉取：`ollama pull qwen3.5:4b`。
+- 在停用插件后手动运行 `.\.venv\Scripts\python.exe -m voice_ring --dsh-mode --watch-stdin --dsh-port 8765`，可以直接看到后端启动错误。
+
 ## 模型配置
 
 ### 主脑：在 DSH 里配置
