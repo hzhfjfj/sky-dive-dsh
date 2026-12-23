@@ -900,9 +900,14 @@ class AudioRuntime:
             )
             return
         # TTS only; the DSH session owns conversation context in DSH mode.
-        self._last_dsh_speech = (
-            self.conversation.announcer.announce_reply(text) or ""
-        )
+        # Do not let the final reply cut the pre-action acknowledgement or an
+        # earlier segment that is still playing; queue it behind current audio.
+        announcer = self.conversation.announcer
+        queue_announcer = getattr(announcer, "announce_reply_after_current", None)
+        if callable(queue_announcer):
+            self._last_dsh_speech = queue_announcer(text) or ""
+        else:
+            self._last_dsh_speech = announcer.announce_reply(text) or ""
 
     def _dsh_status(self) -> dict:
         announcer = getattr(self.conversation, "announcer", None)

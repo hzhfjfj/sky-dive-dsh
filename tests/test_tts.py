@@ -66,6 +66,27 @@ def test_reply_announcer_disabled():
     assert tts.spoken == []
 
 
+def test_reply_announcer_can_queue_after_current_audio():
+    class QueuedTts:
+        def __init__(self):
+            self.spoken = []
+            self.queued = []
+
+        def speak(self, text):
+            self.spoken.append(text)
+
+        def speak_after_current(self, text):
+            self.queued.append(text)
+
+    events = _Events()
+    tts = QueuedTts()
+    announcer = ReplyAnnouncer(tts, events)
+    speech = announcer.announce_reply_after_current("检查完成。")
+    assert speech == "检查完成。"
+    assert tts.queued == ["检查完成。"]
+    assert tts.spoken == []
+
+
 def test_windows_sapi_uses_async_purge_and_latest_pending(monkeypatch):
     calls: list[tuple[str, int]] = []
 

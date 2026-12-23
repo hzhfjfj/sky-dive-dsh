@@ -494,6 +494,43 @@ def test_router_routes_local_provider_without_calling_edge():
         router.close()
 
 
+def test_router_speak_after_current_appends_without_interrupting():
+    class Edge:
+        def __init__(self):
+            self.appended: list[str] = []
+            self.interrupted = 0
+
+        def append_sequence(self, segments):
+            self.appended.extend(segments)
+            return True
+
+        def speak_sequence(self, segments):
+            raise AssertionError("speak_sequence must not be used for queued speech")
+
+        def interrupt(self):
+            self.interrupted += 1
+
+    class Warmup:
+        def __init__(self):
+            self.interrupted = 0
+
+        def interrupt(self):
+            self.interrupted += 1
+
+    router = object.__new__(TtsRouter)
+    router._lock = threading.RLock()
+    router._provider = "edge"
+    router._enabled = True
+    edge = Edge()
+    warmup = Warmup()
+    router._edge = edge
+    router._warmup_edge = warmup
+
+    router.speak_after_current("测试回复")
+    assert edge.appended == ["测试回复"]
+    assert warmup.interrupted == 1
+
+
 def test_router_speak_and_wait_started_returns_at_playback_start():
     started = threading.Event()
     release = threading.Event()

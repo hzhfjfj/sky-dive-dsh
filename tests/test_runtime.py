@@ -122,6 +122,36 @@ def test_dsh_reply_announces_body_when_it_adds_information():
     assert any(event.kind == "log" for event in fake.events.events) is False
 
 
+def test_dsh_reply_queues_after_current_audio_when_supported():
+    calls: list[tuple[str, str]] = []
+
+    class Announcer:
+        def announce_reply(self, text):
+            calls.append(("interrupt", text))
+            return text
+
+        def announce_reply_after_current(self, text):
+            calls.append(("queue", text))
+            return text
+
+    class Conversation:
+        announcer = Announcer()
+
+        def reply_repeats_ack(self, ack, reply):
+            return False
+
+    fake = SimpleNamespace(
+        _last_dsh_reply="",
+        _last_dsh_speech="",
+        _last_dsh_ack="好的，我这就检查。",
+        conversation=Conversation(),
+        events=ListEventSink(),
+    )
+    AudioRuntime._on_dsh_reply(fake, "检查完成，没有发现问题。")
+    assert calls == [("queue", "检查完成，没有发现问题。")]
+    assert fake._last_dsh_speech == "检查完成，没有发现问题。"
+
+
 class StalledSource:
     def __init__(self) -> None:
         self.starts = 0

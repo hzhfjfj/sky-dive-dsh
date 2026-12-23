@@ -195,17 +195,16 @@ window.__ModuleLoader__.load({
             break
           }
 
-          // A voice command is an interruption: stop the in-flight turn before
-          // sending the new prompt. The runtime has already spoken its
-          // "正在处理" acknowledgement before publishing this command.
+          // A voice command is an interruption: any final from a turn that
+          // existed before this command must not be read aloud. Mark it even
+          // when the session no longer looks busy: the previous turn's final
+          // can still become visible for a short moment after it completed.
+          const interruptedTurn = latestTurns.get(sessionId) ?? 0
+          suppressedThroughTurn.set(
+            sessionId,
+            Math.max(suppressedThroughTurn.get(sessionId) ?? 0, interruptedTurn),
+          )
           if (runningSessions.get(sessionId) === true) {
-            const interruptedTurn = latestTurns.get(sessionId) ?? 0
-            // Mark before calling cancel: the cancelled turn's turn-tail can
-            // become visible while cancel() is still in flight.
-            suppressedThroughTurn.set(
-              sessionId,
-              Math.max(suppressedThroughTurn.get(sessionId) ?? 0, interruptedTurn),
-            )
             try {
               await conversation.cancel()
               report('interrupted', { sessionId, turn: interruptedTurn })

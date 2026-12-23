@@ -986,6 +986,25 @@ class TtsRouter:
         else:
             self._edge.speak_sequence(split_tts_segments(text))
 
+    def speak_after_current(self, text: str) -> None:
+        """Queue speech after current playback instead of interrupting it.
+
+        DSH final replies use this so they do not cut off a pre-action
+        acknowledgement that is already playing. A new user voice command still
+        goes through speak(), which intentionally interrupts old playback.
+        """
+        self._warmup_edge.interrupt()
+        with self._lock:
+            provider = self._provider
+            enabled = self._enabled
+        if not enabled:
+            return
+        if provider == "sapi":
+            # Windows SAPI has no queue; keep interruptive behavior on fallback.
+            self._sapi.speak(text)
+        else:
+            self._edge.append_sequence(split_tts_segments(text))
+
     def speak_welcome(self, text: str) -> bool:
         """Queue a highest-priority welcome interjection.
 
@@ -1371,7 +1390,7 @@ class ReplyAnnouncer:
         self.enabled = bool(enabled)
         self.last_speech = ""
 
-    def announce_reply(self, reply: str) -> str:
+    def _announce(self, reply: str, *, interrupt: bool) -> str:
         if not self.enabled:
             return ""
         speech = sanitize_for_tts(reply)
@@ -1381,10 +1400,24 @@ class ReplyAnnouncer:
         self.last_speech = speech
         self.events.emit("tts", speech)
         try:
-            self.tts.speak(speech)
+            if interrupt:
+                self.tts.speak(speech)
+            else:
+                speak_after = getattr(self.tts, "speak_after_current", None)
+                if callable(speak_after):
+                    speak_after(speech)
+                else:
+                    self.tts.speak(speech)
         except Exception as exc:  # noqa: BLE001 - TTS must not block the loop
             self.events.emit("log", f"TTS 提交异常（不影响对话）：{exc}")
         return speech
+
+    def announce_reply(self, reply: str) -> str:
+        return self._announce(reply, interrupt=True)
+
+    def announce_reply_after_current(self, reply: str) -> str:
+        """Speak a DSH final reply after the current acknowledgement finishes."""
+        return self._announce(reply, interrupt=False)
 
     def set_enabled(self, enabled: bool) -> None:
         self.enabled = bool(enabled)
