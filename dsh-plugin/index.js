@@ -21,7 +21,7 @@ const DEFAULT_PROJECT_DIR = path.resolve(
 const DEFAULT_PYTHON = '.venv\\Scripts\\python.exe'
 const DEFAULT_CEREBELLUM_MODEL = 'qwen3.5:4b'
 const DEFAULT_CEREBELLUM_HOST = 'http://127.0.0.1:11434'
-const PREFIX = '[voice-ring-cerebellum]'
+const PREFIX = '[sky-dive-dsh]'
 
 function bridgeAlive(port, timeoutMs = 800) {
   return new Promise((resolve) => {

@@ -1,6 +1,6 @@
 - insert:
-    - id: voice-ring-cerebellum
-      name: '@local/dsh-voice-ring-cerebellum'
+    - id: sky-dive-dsh
+      name: sky-dive-dsh
       config:
         cerebellumModel: 'qwen3.5:4b'
         cerebellumHost: 'http://127.0.0.1:11434'

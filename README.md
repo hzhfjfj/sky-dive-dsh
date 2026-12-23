@@ -117,29 +117,51 @@ curl.exe -L -o models\vad\silero_vad.onnx https://github.com/k2-fsa/sherpa-onnx/
 
 ### 3. 安装到 DSH
 
-DSH 桌面版通过“本地插件/本地 bundle”安装 `dsh-plugin/`。安装时 DSH 会链接这个目录，**不会**自动安装 Python 依赖、模型或 Ollama 模型，所以请先完成上面的 Python 依赖和耳朵模型步骤。
+仓库根目录和 `dsh-plugin/` 都声明了 DSH bundle。DSH 的 **Git 仓库安装**和**本地目录安装**都可以用。安装不会自动安装 Python 依赖、模型或 Ollama 模型，所以请先完成上面的 Python 依赖和耳朵模型步骤。
 
-1. 打开 DSH 的插件入口：**Plugins / 插件** → **Add plugin / 添加插件**。
-2. 选择**本地目录**：指向本仓库的 `dsh-plugin/`，也就是包含 `package.json`、`index.js`、`cordis.patch.yml` 的那一层。不要选仓库根目录，也不要选单个文件。
-3. 安装后如果插件没有立刻出现在列表里，重启 DSH 或新建一个会话。插件列表的显示名是 **sky-dive-dsh**；内部包名是 `@local/dsh-voice-ring-cerebellum`，插件行 id 是 `voice-ring-cerebellum`。
-4. 启用插件。启用前先停用其他会占用麦克风或 `8765` 端口的语音后端。如果 DSH 提示同名包已经安装，先移除旧的同名安装，再添加本仓库的 `dsh-plugin/`。
-5. 检查插件配置。默认值适用于 `dsh-plugin/` 就在仓库目录内、依赖装在 `.venv` 的情况；如果你移动了仓库或 Python 环境，改成绝对路径：
+#### 方式 A：本地目录安装（推荐本机开发）
 
-   | 配置 | 默认值 | 说明 |
-   |---|---|---|
-   | `projectDir` | `dsh-plugin/` 的上级目录 | sky-dive-dsh 项目目录 |
-   | `pythonExe` | `.venv\Scripts\python.exe`（相对 `projectDir`） | 安装依赖的 Python |
-   | `cerebellumModel` | `qwen3.5:4b` | 本地小脑 / 集成视觉模型 |
-   | `cerebellumHost` | `http://127.0.0.1:11434` | Ollama 地址 |
-   | `cerebellumEnabled` | `true` | 是否启用本地小脑 |
-   | `dataDir` | 空（使用用户数据目录） | 可选的数据目录 |
+1. 打开 DSH 的插件入口：**Plugins / 插件** → **Add plugin / 添加插件** → **本地目录**。
+2. 选择本仓库的 `dsh-plugin/` 目录（包含 `package.json`、`index.js`、`cordis.patch.yml` 的那一层）。DSH 会链接这个本地目录；安装后不要随意移动仓库。
+3. 如果插件没有立刻出现在列表里，重启 DSH 或新建一个会话。插件显示名、包名和行 id 都是 **sky-dive-dsh**。
+4. 仓库没有移动时，默认的 `projectDir`（`dsh-plugin/` 的上级目录）和 `pythonExe`（`.venv\Scripts\python.exe`）可以直接使用；移动过仓库或 Python 环境时，改成绝对路径。
 
-6. 保存配置，重启 DSH 插件或 Voice Ring 后端。插件本身不需要 `npm install` 或前端构建。
-7. 验证安装：
-   - 用浏览器打开 `http://127.0.0.1:8765/status`，返回 JSON 中应包含 `"listening": true`，表示耳朵后端已经启动。
-   - DSH 的插件状态浮窗/侧栏应出现；对麦克风说“小D + 指令”应能收到前置确认并交给 DSH，最终回复会由嘴巴播报。
-   - 如果后端没有启动：检查 `projectDir`、`pythonExe`、Python 依赖和耳朵模型。可以先停用插件，再手动运行 `.\.venv\Scripts\python.exe -m voice_ring --dsh-mode --watch-stdin --dsh-port 8765` 查看错误。
-8. 更新或卸载：在 DSH 插件管理中停用/移除插件即可。更新时先停用插件，`git pull` 后再重新启用或重启 DSH。不要把插件目录移走后继续使用旧链接；移动后需要重新添加本地目录或更新配置。
+#### 方式 B：Git 仓库安装（直接填 GitHub 地址）
+
+1. 先在本地克隆并准备运行环境：按上面的步骤创建 `.venv`、安装依赖、放好 `models/` 并启动 Ollama。DSH 从 Git 安装的是插件/源码，**不会包含**被 Git 忽略的 `.venv` 和 `models/`。
+2. 打开 DSH：**Plugins / 插件** → **Add plugin / 添加插件** → **Git 仓库**，填写：
+
+   ```text
+   https://github.com/hzhfjfj/sky-dive-dsh
+   ```
+
+3. 安装成功后，打开 sky-dive-dsh 插件配置，把 `projectDir` 指向第 1 步准备好的本地 sky-dive-dsh 目录（含 `.venv` 和 `models/` 的目录），`pythonExe` 指向 `.venv\Scripts\python.exe`（或绝对路径）。
+4. 启用插件并重启 DSH。如果之前装过旧版 `Voice Ring 小脑版` 插件，先停用它，避免两个后端争用麦克风和 `8765` 端口。
+
+#### 两种方式共用的配置
+
+启用前停用其他会占用麦克风或 `8765` 端口的语音后端。确认以下插件配置：
+
+| 配置 | 默认值 | 说明 |
+|---|---|---|
+| `projectDir` | `dsh-plugin/` 的上级目录 | sky-dive-dsh 项目目录（Git 安装时改成准备好的本地目录） |
+| `pythonExe` | `.venv\Scripts\python.exe`（相对 `projectDir`） | 安装依赖的 Python |
+| `cerebellumModel` | `qwen3.5:4b` | 本地小脑 / 集成视觉模型 |
+| `cerebellumHost` | `http://127.0.0.1:11434` | Ollama 地址 |
+| `cerebellumEnabled` | `true` | 是否启用本地小脑 |
+| `dataDir` | 空（使用用户数据目录） | 可选的数据目录 |
+
+插件本身不需要 `npm install` 或前端构建。保存配置后，重启 DSH 插件或 Voice Ring 后端。
+
+#### 验证安装
+
+- 用浏览器打开 `http://127.0.0.1:8765/status`，返回 JSON 中应包含 `"listening": true`，表示耳朵后端已经启动。
+- DSH 的插件状态浮窗/侧栏应出现；对麦克风说“小D + 指令”应能收到前置确认并交给 DSH，最终回复会由嘴巴播报。
+- 如果后端没有启动：检查 `projectDir`、`pythonExe`、Python 依赖和耳朵模型。可以先停用插件，再手动运行 `.\.venv\Scripts\python.exe -m voice_ring --dsh-mode --watch-stdin --dsh-port 8765` 查看错误。
+
+#### 更新与卸载
+
+在 DSH 插件管理中停用/移除插件即可。本地目录安装时，更新流程是停用插件 → 在本地仓库 `git pull` → 重新启用或重启 DSH；Git 仓库安装时，由 DSH 重新安装/更新该仓库。移动仓库目录后，需要重新添加本地插件或更新 `projectDir`。
 
 ## 模型配置
 
@@ -294,7 +316,7 @@ tools/            本地辅助脚本
 
 ## 说明
 
-- 项目对外名称是 **sky-dive-dsh**；DSH 插件的显示名也是 **sky-dive-dsh**。为了兼容已有安装，内部 Python 包名沿用 `voice_ring`，DSH 插件内部包名沿用 `@local/dsh-voice-ring-cerebellum`、插件行 id 沿用 `voice-ring-cerebellum`。数据目录沿用 `%LOCALAPPDATA%\VoiceRingPython`。
+- 项目对外名称、DSH 插件显示名、DSH 插件包名和插件行 id 都是 **sky-dive-dsh**。为了兼容已有数据，内部 Python 模块名沿用 `voice_ring`，数据目录沿用 `%LOCALAPPDATA%\VoiceRingPython`。
 - 第三方组件（sherpa-onnx、Ollama、edge-tts、PySide6 等）遵循各自的许可证。
 - 本仓库是 DSH 版；其他桌面平台适配不在此仓库。
 - 本仓库不包含 ASR/VAD、Ollama、VITS 等模型文件，也不包含 API Key 或运行数据。

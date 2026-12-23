@@ -1,6 +1,6 @@
 # sky-dive-dsh DSH 插件
 
-Sky Dive 的 DSH 版插件：给 DSH 加上眼睛、耳朵、嘴巴和本地小脑。插件负责启动、停止 sky-dive-dsh 后端；内部兼容标识仍为 `voice-ring-cerebellum`。
+Sky Dive 的 DSH 版插件：给 DSH 加上眼睛、耳朵、嘴巴和本地小脑。插件负责启动、停止 sky-dive-dsh 后端；插件显示名、包名和行 id 都是 `sky-dive-dsh`。
 
 ## 提供什么
 

@@ -14,7 +14,7 @@
  *    belonging to a turn cancelled by a voice interruption are not read aloud.
  */
 window.__ModuleLoader__.load({
-  id: '@local/dsh-voice-ring-cerebellum',
+  id: 'sky-dive-dsh',
   factory(require) {
     const React = require('react')
     const h = React.createElement
@@ -599,7 +599,7 @@ window.__ModuleLoader__.load({
       },
     }
 
-    const STATUS_POSITION_KEY = 'voice-ring-cerebellum-status-position-v1'
+    const STATUS_POSITION_KEY = 'sky-dive-dsh-status-position-v1'
 
     function loadStatusPosition() {
       if (typeof window === 'undefined') return null
@@ -1291,7 +1291,7 @@ window.__ModuleLoader__.load({
           ctx.slots.register(
             {
               name: 'conversation.composer.dock',
-              id: 'voice-ring-cerebellum',
+              id: 'sky-dive-dsh',
               order: 95,
             },
             VoiceRingDock,
@@ -1303,7 +1303,7 @@ window.__ModuleLoader__.load({
           ctx.slots.register(
             {
               name: 'shell.overlay',
-              id: 'voice-ring-cerebellum-status',
+              id: 'sky-dive-dsh-status',
               order: 95,
               label: 'sky-dive-dsh',
             },

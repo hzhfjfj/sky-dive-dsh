@@ -1,0 +1,36 @@
+{
+  "name": "sky-dive-dsh",
+  "version": "1.1.2",
+  "private": true,
+  "description": "sky-dive-dsh: Sky Dive's DSH sensory layer - eyes (vision), ears (ASR), mouth (TTS) and local cerebellum.",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./dsh-plugin/client.js",
+    "./locale/*.json": "./dsh-plugin/locale/*.json",
+    "./icon": "./dsh-plugin/icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "dsh-plugin",
+    "voice_ring",
+    "vision_eye",
+    "requirements.txt",
+    "pyproject.toml",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-chat"
+      ]
+    }
+  }
+}
