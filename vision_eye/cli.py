@@ -184,7 +184,11 @@ def _capture_target(args):
 
 
 def cmd_windows(args) -> int:
-    windows = list_windows()
+    try:
+        windows = list_windows()
+    except Exception as exc:  # noqa: BLE001
+        print(f"错误：{exc}", file=sys.stderr)
+        return 1
     if getattr(args, "title", None):
         needle = args.title.lower()
         windows = [window for window in windows if needle in window.title.lower()]

@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import json
+import sys
 from dataclasses import replace
+
+import pytest
 
 from voice_ring.conversation.client import ModelSettings
 from voice_ring.feedback.tts import DEFAULT_EDGE_VOICE, TtsSettings
@@ -42,7 +45,9 @@ def test_environment_overrides_provider_and_model(tmp_path):
     assert settings.model.base_url == "http://127.0.0.1:11434"
 
 
-def test_save_roundtrip_and_api_key_is_not_plaintext(tmp_path):
+def test_save_roundtrip_and_api_key_is_not_plaintext(tmp_path, monkeypatch):
+    # Do not touch the developer's real credential store from a unit test.
+    monkeypatch.setattr("voice_ring.settings._protect_secret", lambda value: None)
     store = SettingsStore(tmp_path, env={})
     settings = AppSettings(
         model=ModelSettings(
@@ -76,8 +81,39 @@ def test_save_roundtrip_and_api_key_is_not_plaintext(tmp_path):
     if "api_key_enc" in raw["model"]:
         assert loaded.model.api_key == "sk-secret-value"
     else:
-        assert "DPAPI" in message
+        assert "DPAPI" in message or "钥匙串" in message
         assert loaded.model.api_key == ""
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS Keychain test")
+def test_macos_keychain_roundtrip_uses_security_cli(monkeypatch):
+    calls: list[list[str]] = []
+
+    class Result:
+        def __init__(self, returncode: int, stdout: str = "") -> None:
+            self.returncode = returncode
+            self.stdout = stdout
+            self.stderr = ""
+
+    def fake_run(args, **_kwargs):
+        calls.append(list(args))
+        if "add-generic-password" in args:
+            return Result(0)
+        if "find-generic-password" in args:
+            return Result(0, "sk-from-keychain\n")
+        return Result(1)
+
+    monkeypatch.setattr("voice_ring.settings.subprocess.run", fake_run)
+    from voice_ring.settings import _protect_secret, _unprotect_secret
+
+    token = _protect_secret("sk-from-keychain")
+    assert token and token.startswith("keychain:")
+    assert "sk-from-keychain" in calls[0]
+    assert calls[0][1] == "add-generic-password"
+    assert token not in calls[0]  # marker, not the secret
+
+    assert _unprotect_secret(token) == "sk-from-keychain"
+    assert calls[1][1] == "find-generic-password"
 
 
 def test_corrupt_settings_file_falls_back_to_defaults(tmp_path):

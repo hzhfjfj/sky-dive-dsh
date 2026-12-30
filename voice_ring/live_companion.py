@@ -2,7 +2,8 @@
 
 The reader captures the 直播伴侣 window itself (so another foreground window
 does not hide it), crops the right-hand interaction column, and runs the
-built-in Windows OCR engine.  Nothing is spoken here: the welcome/TTS layer is
+built-in OCR engine (Windows WinRT OCR or macOS Vision).  Nothing is spoken
+here: the welcome/TTS layer is
 connected separately once its priority and interruption rules are in place.
 """
 
@@ -11,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import os
 import re
+import sys
 import tempfile
 import threading
 import time
@@ -297,6 +299,74 @@ class WindowsLiveReader:
             self._image_path.unlink(missing_ok=True)
         except Exception:  # noqa: BLE001
             pass
+
+
+class MacLiveReader:
+    """Capture and OCR the 直播伴侣 interaction panel with macOS Vision."""
+
+    _CROP = (0.75, 0.37, 0.995, 0.97)
+    _WINDOW_TITLE = "直播伴侣"
+
+    def __init__(self) -> None:
+        try:
+            from PIL import Image, ImageEnhance, ImageOps
+
+            from . import macos_ocr
+        except Exception as exc:  # noqa: BLE001
+            raise RuntimeError(f"macOS OCR 依赖不可用：{exc}") from exc
+        self._PIL_Image = Image
+        self._ImageOps = ImageOps
+        self._ImageEnhance = ImageEnhance
+        self._ocr = macos_ocr
+        # Compile the small Vision helper up front so later polls are fast.
+        self._ocr.ensure_binary()
+        self._image_path = (
+            Path(tempfile.gettempdir()) / f"voice-ring-live-{os.getpid()}.png"
+        )
+        self._closed = False
+
+    def _image(self):  # noqa: ANN201 - PIL image
+        from vision_eye.capture import capture_window
+
+        return capture_window(self._WINDOW_TITLE).image
+
+    def read_lines(self) -> list[OcrLine]:
+        if self._closed:
+            raise RuntimeError("直播观众读取器已关闭")
+        image = self._image()
+        width, height = image.size
+        crop = image.crop(
+            (
+                int(width * self._CROP[0]),
+                int(height * self._CROP[1]),
+                int(width * self._CROP[2]),
+                int(height * self._CROP[3]),
+            )
+        )
+        crop = self._ImageOps.grayscale(crop)
+        crop = crop.resize((crop.width * 2, crop.height * 2))
+        crop = self._ImageEnhance.Contrast(crop).enhance(1.5)
+        crop.save(self._image_path, format="PNG")
+        return [
+            OcrLine(text=text, y=y)
+            for text, y in self._ocr.recognize_lines(self._image_path)
+        ]
+
+    def close(self) -> None:
+        self._closed = True
+        try:
+            self._image_path.unlink(missing_ok=True)
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def create_live_reader() -> LineReader:
+    """Create the platform OCR reader used when the local cerebellum is off."""
+    if sys.platform == "win32":
+        return WindowsLiveReader()
+    if sys.platform == "darwin":
+        return MacLiveReader()
+    raise RuntimeError("直播观众读取器仅支持 Windows 和 macOS")
 
 
 class LiveCompanionMonitor:

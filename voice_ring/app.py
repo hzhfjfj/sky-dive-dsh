@@ -40,7 +40,7 @@ def setup_logging(paths: AppPaths) -> None:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="voice-ring",
-        description="唤醒词锚定的本地 ASR + 异步大模型对话 + TTS（Windows 桌面）",
+        description="唤醒词锚定的本地 ASR + 异步大模型对话 + TTS（Windows / macOS 桌面）",
     )
     parser.add_argument("--data-dir", type=Path, default=None, help="环境音库/设置/日志目录")
     parser.add_argument("--models-dir", type=Path, default=None, help="模型目录")
@@ -144,7 +144,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             from .live_companion import (
                 LiveCompanionMonitor,
-                WindowsLiveReader,
+                create_live_reader,
                 welcome_text,
             )
 
@@ -155,7 +155,7 @@ def main(argv: list[str] | None = None) -> int:
                 warmup_in_background()
                 dsh_logger.info("cerebellum: enabled; warming local model")
             else:
-                reader_factory = WindowsLiveReader
+                reader_factory = create_live_reader
                 dsh_logger.info("cerebellum: disabled")
 
             if local_cerebellum_enabled() and settings.tts_enabled:

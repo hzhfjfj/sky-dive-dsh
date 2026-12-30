@@ -25,6 +25,7 @@
     "SECURITY.md",
     "setup.ps1",
     "setup.bat",
+    "setup.sh",
     "docs",
     "LICENSE"
   ],
@@ -41,4 +42,3 @@
     }
   }
 }
-

@@ -3,6 +3,23 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased] - macOS support
+
+### Added
+
+- macOS port: Quartz window enumeration plus `screencapture -l` window capture
+  in `vision_eye/capture.py`.
+- macOS Vision OCR helper (`voice_ring/macos_ocr.swift`) for the live viewer
+  reader (`MacLiveReader`), with automatic compilation into the user cache.
+- Offline macOS system TTS (`MacSayTts`, `/usr/bin/say`) as the `sapi`
+  provider/fallback; the existing provider id stays compatible.
+- macOS login Keychain storage for the model API key (`security` CLI), with a
+  marker-only `settings.json`.
+- `setup.sh` macOS setup helper and `docs/MACOS.md`; platform-aware default
+  Python path in the DSH plugin host and TTS labels in the UI/client.
+- Platform-marked Python dependencies: macOS installs
+  `pyobjc-framework-Quartz`; `pywin32`/WinRT are Windows-only.
+
 ## [1.2.2] - 2026-12-24
 
 ### Fixed

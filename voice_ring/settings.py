@@ -1,9 +1,9 @@
 """Persistent application settings (model endpoint, system prompt, TTS flag).
 
-Non-secret model settings are stored as JSON. The API key is encrypted with
-Windows DPAPI when available; it is never written in plaintext. Environment
-variables (VOICE_RING_API_KEY / DEEPSEEK_API_KEY / OPENAI_API_KEY) are used
-when no stored key exists.
+Non-secret model settings are stored as JSON. The API key is kept in the
+Windows DPAPI blob or the macOS login keychain when available; it is never
+written in plaintext. Environment variables (VOICE_RING_API_KEY /
+DEEPSEEK_API_KEY / OPENAI_API_KEY) are used when no stored key exists.
 """
 
 from __future__ import annotations
@@ -11,6 +11,8 @@ from __future__ import annotations
 import base64
 import json
 import os
+import subprocess
+import sys
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Mapping
@@ -40,9 +42,64 @@ _ENV_KEYS = {
     "echo": (),
 }
 
+_KEYCHAIN_SERVICE = os.environ.get("VOICE_RING_KEYCHAIN_SERVICE") or "VoiceRingPython"
+_KEYCHAIN_ACCOUNT = "model-api-key"
+_KEYCHAIN_TOKEN = f"keychain:{_KEYCHAIN_SERVICE}:{_KEYCHAIN_ACCOUNT}"
+
+
+def _keychain_store(value: str) -> bool:
+    try:
+        result = subprocess.run(
+            [
+                "/usr/bin/security",
+                "add-generic-password",
+                "-U",
+                "-s",
+                _KEYCHAIN_SERVICE,
+                "-a",
+                _KEYCHAIN_ACCOUNT,
+                "-w",
+                value,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        return result.returncode == 0
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _keychain_load() -> str | None:
+    try:
+        result = subprocess.run(
+            [
+                "/usr/bin/security",
+                "find-generic-password",
+                "-s",
+                _KEYCHAIN_SERVICE,
+                "-a",
+                _KEYCHAIN_ACCOUNT,
+                "-w",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+    except Exception:  # noqa: BLE001
+        return None
+    if result.returncode != 0:
+        return None
+    value = result.stdout.rstrip("\n")
+    return value or None
+
 
 def _protect_secret(value: str) -> str | None:
     if not value:
+        return None
+    if sys.platform == "darwin":
+        return _KEYCHAIN_TOKEN if _keychain_store(value) else None
+    if sys.platform != "win32":
         return None
     try:
         import win32crypt
@@ -65,6 +122,8 @@ def _protect_secret(value: str) -> str | None:
 def _unprotect_secret(token: str) -> str | None:
     if not token:
         return None
+    if token.startswith("keychain:"):
+        return _keychain_load() if sys.platform == "darwin" else None
     try:
         import win32crypt
 
@@ -213,7 +272,7 @@ class SettingsStore:
             if token:
                 model_dict["api_key_enc"] = token
             else:
-                warning = "系统不支持 DPAPI，API Key 未落盘；本次运行仍会使用"
+                warning = "系统安全存储（DPAPI/钥匙串）不可用，API Key 未落盘；本次运行仍会使用"
         payload = {
             "model": model_dict,
             "tts_enabled": bool(settings.tts_enabled),

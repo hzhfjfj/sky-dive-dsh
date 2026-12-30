@@ -23,7 +23,8 @@ const DEFAULT_PROJECT_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '..',
 )
-const DEFAULT_PYTHON = '.venv\\Scripts\\python.exe'
+const DEFAULT_PYTHON =
+  process.platform === 'win32' ? '.venv\\Scripts\\python.exe' : '.venv/bin/python'
 const DEFAULT_CEREBELLUM_MODEL = 'qwen3.5:4b'
 const DEFAULT_CEREBELLUM_HOST = 'http://127.0.0.1:11434'
 const PREFIX = '[sky-dive-dsh]'

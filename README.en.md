@@ -30,7 +30,7 @@ DSH final reply ─────────────────────�
 |---|---|---|---|
 | **Eyes** | Screen/window capture, image understanding, visual Q&A | Ollama `qwen3.5:4b` vision-language model | OpenAI-compatible vision models supported; images go only to the configured vision service |
 | **Ears** | Microphone capture, VAD, wake word, offline ASR | sherpa-onnx Paraformer-small; Silero VAD; Bloom background filter | Only content after the wake word goes to DSH; ASR runs locally |
-| **Mouth** | DSH replies to speech, long-text segmentation, interruptible playback | Edge TTS `zh-CN-XiaoxiaoNeural` (online default) | Windows SAPI offline fallback and optional local VITS; Markdown is cleaned |
+| **Mouth** | DSH replies to speech, long-text segmentation, interruptible playback | Edge TTS `zh-CN-XiaoxiaoNeural` (online default) | System-voice offline fallback (Windows SAPI / macOS `say`) and optional local VITS; Markdown is cleaned |
 | **Local cerebellum** | Fast pre-ack, intent routing, semantic duplicate checks | Ollama `qwen3.5:4b` text model | Falls back to the Voice Ring model config when unavailable |
 | **Main brain** | Conversation, tasks, tool calls | The model you configure in DSH | sky-dive-dsh does not replace the main brain |
 
@@ -44,7 +44,7 @@ the eyes send images; the cerebellum handles text.
 - Capture the full screen or a selected window, or analyze an existing image.
 - Local Ollama vision by default; switchable to an OpenAI-compatible endpoint.
 - Crop, resize, contrast, and grayscale controls.
-- Windows OCR fallback for some text-panel reads when the vision model is
+- Windows OCR fallback for some text-panel reads on Windows when the vision model is
   unavailable.
 
 ### Ears
@@ -60,7 +60,7 @@ the eyes send images; the cerebellum handles text.
 ### Mouth
 
 - Edge neural TTS by default, voice `zh-CN-XiaoxiaoNeural`.
-- Windows SAPI offline fallback and optional local VITS.
+- System-voice offline fallback (Windows SAPI / macOS `say`) and optional local VITS.
 - Long replies split into segments; old playback is interrupted by a new voice
   command; Markdown/code fences are cleaned for speech.
 - Final DSH replies queue behind the current pre-ack; a new user voice command
@@ -81,10 +81,10 @@ the eyes send images; the cerebellum handles text.
 
 ## Requirements
 
-- Windows 10/11
+- Windows 10/11, or macOS (Apple Silicon verified on macOS 27.3.1; macOS Vision OCR needs one `xcode-select --install`)
 - Python 3.10+ (tested on Python 3.12)
 - A microphone (ears)
-- Screen/window access (eyes)
+- Screen/window access (eyes; Screen Recording permission on macOS)
 - DSH desktop (for plugin integration)
 - [Ollama](https://ollama.com/) with `qwen3.5:4b` (eyes and local cerebellum)
 - Network access for the DSH main model, Edge TTS, or your chosen remote vision
@@ -93,6 +93,10 @@ the eyes send images; the cerebellum handles text.
 
 > Model files are not distributed in this repository. Prepare the ear models,
 > the Ollama model, and TTS settings locally.
+
+> **macOS users:** see [docs/MACOS.md](docs/MACOS.md). Run `./setup.sh`; the
+> plugin default Python is `.venv/bin/python`; the API key lives in the login
+> Keychain; offline TTS uses `/usr/bin/say`.
 
 ## Installation
 
@@ -120,6 +124,16 @@ Useful switches:
 .\setup.ps1 -SkipOllama   # skip Ollama checks
 .\setup.ps1 -SkipDeps     # skip pip install
 ```
+
+On macOS, from the repository root:
+
+```bash
+chmod +x setup.sh
+./setup.sh
+```
+
+The corresponding flags are `--dry-run`, `--skip-models`, `--skip-ollama`, and
+`--skip-deps`.
 
 ### Manual setup
 
@@ -214,7 +228,7 @@ the plugin at your prepared local directory as described below.
 | Setting | Default | Meaning |
 |---|---|---|
 | `projectDir` | parent of `dsh-plugin/` | sky-dive-dsh project directory (use the prepared local directory for a Git install) |
-| `pythonExe` | `.venv\Scripts\python.exe` (relative to `projectDir`) | Python with dependencies installed |
+| `pythonExe` | Windows: `.venv\Scripts\python.exe`; macOS: `.venv/bin/python` (relative to `projectDir`) | Python with dependencies installed |
 | `cerebellumModel` | `qwen3.5:4b` | Local cerebellum / integrated vision model |
 | `cerebellumHost` | `http://127.0.0.1:11434` | Ollama endpoint |
 | `cerebellumEnabled` | `true` | Enable/disable the local cerebellum |
@@ -431,16 +445,18 @@ The eyes are an independent module and work without the voice backend:
 
 ## Data and privacy
 
-- Data directory: `%LOCALAPPDATA%\VoiceRingPython` (override with `--data-dir`
+- Data directory: `%LOCALAPPDATA%\VoiceRingPython` on Windows, `~/.voiceringpython`
+  on macOS (override with `--data-dir`
   or `VOICE_RING_DATA`).
 - Model directory: `models/` (override with `--models-dir` or
   `VOICE_RING_MODELS`).
 - Logs and the background-noise library live in the data directory.
-- API keys use Windows DPAPI where supported, or environment variables; they
-  are never written to the repository.
+- API keys use Windows DPAPI or the macOS login Keychain where supported, or
+  environment variables; they are never written to the repository.
 - The eyes send screenshots to the configured vision model. The ears perform
   offline recognition locally. Edge TTS sends text to be spoken to Edge's
-  service; SAPI and local VITS run offline.
+  service; system voices (Windows SAPI / macOS `say`) and local VITS run
+  offline.
 - The bridge listens on `127.0.0.1` only. Runtime data, models, screenshots, and
   reports are not published with the repository.
 
@@ -454,12 +470,20 @@ tests/            automated tests
 tools/            local helper scripts
 docs/             demo media, demo notes, launch kit
 setup.ps1/.bat    Windows one-click setup helper
+setup.sh          macOS one-click setup helper
+docs/MACOS.md     macOS port, permissions and troubleshooting
 ```
 
 ## Tests
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
+```
+
+macOS:
+
+```bash
+.venv/bin/python -m pytest -q
 ```
 
 Most tests use fake ASR, model, and TTS objects; tests that need real model
@@ -470,12 +494,12 @@ the suite on Windows with Python 3.12.
 
 - The public project name, DSH plugin display name, package name, and plugin row
   id are all **sky-dive-dsh**. Internal Python modules keep the historical
-  `voice_ring` name and the data directory keeps
-  `%LOCALAPPDATA%\VoiceRingPython`.
+  `voice_ring` name; Windows keeps `%LOCALAPPDATA%\VoiceRingPython` and macOS
+  uses `~/.voiceringpython`.
 - Third-party components (sherpa-onnx, Ollama, edge-tts, PySide6, etc.) keep
   their own licenses.
-- This repository is the DSH edition; other desktop platform adaptations are
-  not included.
+- This repository is the DSH edition and supports Windows and macOS; Linux is
+  not adapted.
 - The repository does not contain ASR/VAD, Ollama, or VITS model files, API
   keys, or runtime data.
 
