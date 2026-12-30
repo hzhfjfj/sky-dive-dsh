@@ -1,8 +1,9 @@
-"""Voice feedback: Edge neural TTS with an offline Windows SAPI fallback.
+"""Voice feedback: Edge neural TTS with an offline system TTS fallback.
 
 The default voice is Microsoft Edge's online neural TTS (natural Chinese
 voices such as zh-CN-XiaoxiaoNeural). It needs network access. If synthesis or
-playback fails, the same text falls back to the offline Windows SAPI voice.
+playback fails, the same text falls back to the offline system voice
+(Windows SAPI or macOS ``say``).
 TTS remains fully asynchronous and keeps only the newest pending reply; a new
 reply interrupts old playback. Wake words are removed before speaking.
 """
@@ -11,8 +12,11 @@ from __future__ import annotations
 
 import asyncio
 import io
+import os
 import queue
 import re
+import subprocess
+import sys
 import threading
 import time
 from collections import deque
@@ -39,7 +43,12 @@ EDGE_VOICES: tuple[tuple[str, str], ...] = (
 TTS_PROVIDERS: tuple[tuple[str, str], ...] = (
     ("edge", "Edge 神经语音（更自然，需联网）"),
     ("local", "本地 VITS（离线，低延迟）"),
-    ("sapi", "Windows SAPI（离线，机械音）"),
+    (
+        "sapi",
+        "macOS 系统语音（离线）"
+        if sys.platform == "darwin"
+        else "Windows SAPI（离线，机械音）",
+    ),
 )
 _VOICE_LABELS = dict(EDGE_VOICES)
 
@@ -104,6 +113,8 @@ class PlaybackGate:
 
 def normalize_tts_settings(settings: TtsSettings) -> TtsSettings:
     provider = (settings.provider or "edge").strip().lower()
+    if provider == "say":
+        provider = "sapi"
     if provider not in ("edge", "local", "sapi"):
         provider = "edge"
     voice = (settings.voice or "").strip() or DEFAULT_EDGE_VOICE
@@ -332,6 +343,220 @@ class WindowsSapiTts:
             self._cv.notify_all()
         if self._thread.is_alive():
             self._thread.join(timeout=1.5)
+
+
+class MacSayTts:
+    """Offline macOS ``say`` voice, mirroring the Windows SAPI fallback."""
+
+    SAY = "/usr/bin/say"
+
+    def __init__(
+        self,
+        on_status: Callable[[str], None] | None = None,
+        *,
+        rate: float = 1.0,
+        enabled: bool = True,
+        voice: str | None = None,
+    ) -> None:
+        self.on_status = on_status
+        self._rate = float(rate)
+        self._enabled = bool(enabled)
+        self._voice = (voice or os.environ.get("VOICE_RING_SAY_VOICE") or "").strip()
+        self._cv = threading.Condition()
+        self._pending: str | None = None
+        self._purge_requested = False
+        self._closed = False
+        self._proc: subprocess.Popen | None = None
+        self.ready = False
+        self.last_error = ""
+        self._spoken: list[str] = []
+        self._thread = threading.Thread(
+            target=self._worker, name="voice-ring-tts-say", daemon=True
+        )
+        self._thread.start()
+
+    @property
+    def spoken(self) -> list[str]:
+        with self._cv:
+            return list(self._spoken)
+
+    def set_enabled(self, enabled: bool) -> None:
+        with self._cv:
+            self._enabled = bool(enabled)
+            if not self._enabled:
+                self._pending = None
+                self._purge_requested = True
+            self._cv.notify_all()
+
+    def speak(self, text: str) -> None:
+        if not text or not text.strip():
+            return
+        with self._cv:
+            if self._closed or not self._enabled:
+                return
+            self._pending = text.strip()
+            self._cv.notify_all()
+
+    def purge(self) -> None:
+        """Stop current/pending system speech when another TTS engine takes over."""
+        with self._cv:
+            self._pending = None
+            self._purge_requested = True
+            self._cv.notify_all()
+
+    def _status(self, message: str) -> None:
+        self.last_error = message
+        if self.on_status is not None:
+            try:
+                self.on_status(message)
+            except Exception:  # noqa: BLE001
+                pass
+
+    def _pick_voice(self) -> str:
+        if self._voice:
+            return self._voice
+        try:
+            result = subprocess.run(
+                [self.SAY, "-v", "?"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+        except Exception:  # noqa: BLE001
+            return ""
+        chinese: list[tuple[str, str]] = []
+        for line in result.stdout.splitlines():
+            parts = line.split()
+            language_index = next(
+                (
+                    index
+                    for index, part in enumerate(parts)
+                    if part.count("_") == 1
+                    and len(part.split("_")[0]) == 2
+                    and part.split("_")[1].isalpha()
+                ),
+                None,
+            )
+            if language_index is None:
+                continue
+            language = parts[language_index].lower()
+            if not language.startswith("zh"):
+                continue
+            name = " ".join(parts[:language_index])
+            name = re.sub(r"\s*\(.*$", "", name).strip()
+            if name:
+                chinese.append((name, language))
+        for name, language in chinese:
+            if language.lower() in ("zh_cn", "zh-cn"):
+                return name
+        return chinese[0][0] if chinese else ""
+
+    def _initialize_voice(self) -> None:
+        if not os.path.exists(self.SAY):
+            raise RuntimeError("找不到 /usr/bin/say，当前系统无法使用离线语音")
+        self._voice = self._pick_voice()
+        self.ready = True
+        suffix = f"（{self._voice}）" if self._voice else "（系统默认音色）"
+        self._status(f"macOS 系统语音已就绪{suffix}")
+
+    def _terminate_current(self) -> None:
+        with self._cv:
+            proc = self._proc
+        if proc is not None and proc.poll() is None:
+            try:
+                proc.terminate()
+            except Exception:  # noqa: BLE001
+                pass
+
+    def _speak_text(self, text: str) -> None:
+        words_per_minute = max(90, min(320, int(round(180 * self._rate))))
+        args = [self.SAY, "-r", str(words_per_minute)]
+        if self._voice:
+            args.extend(["-v", self._voice])
+        args.append(text)
+        proc = subprocess.Popen(
+            args,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        with self._cv:
+            self._proc = proc
+        try:
+            while proc.poll() is None:
+                with self._cv:
+                    if self._closed or self._purge_requested:
+                        self._terminate_current()
+                        break
+                time.sleep(0.05)
+            try:
+                proc.wait(timeout=2)
+            except Exception:  # noqa: BLE001
+                proc.kill()
+                proc.wait(timeout=1)
+        finally:
+            with self._cv:
+                if self._proc is proc:
+                    self._proc = None
+        with self._cv:
+            cancelled = self._closed or self._purge_requested
+        if proc.returncode == 0 and not cancelled:
+            with self._cv:
+                self._spoken.append(text)
+            return
+        if proc.returncode not in (0, -15, 15) and not cancelled:
+            error = ""
+            try:
+                error = (proc.stderr.read() or "").strip() if proc.stderr else ""
+            except Exception:  # noqa: BLE001
+                pass
+            self._status(f"macOS 系统语音播报失败：{error or proc.returncode}")
+
+    def _worker(self) -> None:
+        try:
+            self._initialize_voice()
+        except Exception as exc:  # noqa: BLE001
+            self.ready = False
+            self._status(f"macOS 系统语音初始化失败：{exc}")
+        try:
+            while True:
+                with self._cv:
+                    while (
+                        self._pending is None
+                        and not self._purge_requested
+                        and not self._closed
+                    ):
+                        self._cv.wait()
+                    if self._closed:
+                        break
+                    if self._purge_requested:
+                        self._purge_requested = False
+                        purge_now = True
+                        text = None
+                    else:
+                        purge_now = False
+                        text = self._pending
+                        self._pending = None
+                if purge_now:
+                    self._terminate_current()
+                    continue
+                if text is None or not self.ready:
+                    continue
+                try:
+                    self._speak_text(text)
+                except Exception as exc:  # noqa: BLE001
+                    self._status(f"macOS 系统语音播报异常：{exc}")
+        finally:
+            self._terminate_current()
+
+    def close(self) -> None:
+        with self._cv:
+            self._closed = True
+            self._pending = None
+            self._cv.notify_all()
+        self._terminate_current()
+        if self._thread.is_alive():
+            self._thread.join(timeout=2.0)
 
 
 def _empty_audio():
@@ -874,8 +1099,10 @@ class TtsRouter:
         edge_fetch_audio=None,
         local_fetch_audio=None,
         edge_play_audio=None,
-        sapi_factory=WindowsSapiTts,
+        sapi_factory=None,
     ) -> None:
+        if sapi_factory is None:
+            sapi_factory = MacSayTts if sys.platform == "darwin" else WindowsSapiTts
         self._lock = threading.RLock()
         self._settings = normalize_tts_settings(settings or TtsSettings())
         self._enabled = bool(enabled)
@@ -947,7 +1174,7 @@ class TtsRouter:
 
     def _describe(self) -> str:
         if self._provider == "sapi":
-            return "Windows SAPI 离线语音"
+            return tts_provider_label("sapi")
         if self._provider == "local":
             return "本地 VITS 神经语音（离线）"
         return f"Edge 神经语音 · {tts_voice_label(self._settings.voice)}（需联网）"

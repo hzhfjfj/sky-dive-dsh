@@ -4,7 +4,10 @@ import sys
 import time
 import types
 
+import pytest
+
 from voice_ring.feedback.tts import (
+    MacSayTts,
     ReplyAnnouncer,
     SVSF_ASYNC,
     SVSF_PURGE_BEFORE_SPEAK,
@@ -151,3 +154,56 @@ def test_windows_sapi_uses_async_purge_and_latest_pending(monkeypatch):
     assert all(flags == 3 for _, flags in spoken)
     # close purges any still-audible utterance
     assert calls[-1] == ("", 3)
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS say backend")
+def test_macos_say_tts_uses_chinese_voice_and_records_speech(monkeypatch):
+    launched: list[list[str]] = []
+
+    class FakeProc:
+        def __init__(self) -> None:
+            self.returncode = None
+            self._polls = 0
+            self.stderr = None
+
+        def poll(self):
+            self._polls += 1
+            if self._polls >= 3:
+                self.returncode = 0
+            return self.returncode
+
+        def wait(self, timeout=None):
+            if self.returncode is None:
+                self.returncode = 0
+            return self.returncode
+
+        def terminate(self):
+            self.returncode = -15
+
+        def kill(self):
+            self.returncode = -9
+
+    def fake_run(args, **_kwargs):
+        return types.SimpleNamespace(
+            returncode=0,
+            stdout="Tingting            zh_CN    # 婷婷\nMeijia              zh_TW    # 美佳\n",
+            stderr="",
+        )
+
+    def fake_popen(args, **_kwargs):
+        launched.append(list(args))
+        return FakeProc()
+
+    monkeypatch.setattr("voice_ring.feedback.tts.subprocess.run", fake_run)
+    monkeypatch.setattr("voice_ring.feedback.tts.subprocess.Popen", fake_popen)
+    tts = MacSayTts()
+    try:
+        assert wait_until(lambda: tts.ready)
+        tts.speak("你好")
+        assert wait_until(lambda: tts.spoken == ["你好"])
+    finally:
+        tts.close()
+    assert launched
+    assert "-v" in launched[0]
+    assert launched[0][launched[0].index("-v") + 1] == "Tingting"
+    assert launched[0][-1] == "你好"

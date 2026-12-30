@@ -465,7 +465,7 @@ window.__ModuleLoader__.load({
     function ttsProviderLabel(provider) {
       if (provider === 'edge') return 'Edge'
       if (provider === 'local') return '本地 VITS'
-      if (provider === 'sapi') return 'SAPI'
+      if (provider === 'sapi') return '系统语音'
       return provider || 'TTS'
     }
 

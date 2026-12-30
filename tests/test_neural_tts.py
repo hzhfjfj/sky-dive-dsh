@@ -457,7 +457,9 @@ def test_router_switches_engine_voice_and_rate_live():
         assert sapi.purged == purged_before_sapi
         router.update_settings(TtsSettings(provider="edge"))
         assert sapi.purged == purged_before_sapi + 1
-        assert any("SAPI" in status for status in statuses)
+        assert any(
+            "SAPI" in status or "系统语音" in status for status in statuses
+        )
     finally:
         router.close()
     assert sapi.closed is True
@@ -600,4 +602,3 @@ def test_router_speak_and_wait_waits_for_edge_playback():
     finally:
         release.set()
         router.close()
-

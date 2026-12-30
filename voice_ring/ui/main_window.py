@@ -146,7 +146,8 @@ class ModelSettingsDialog(QDialog):
         hint = QLabel(
             "OpenAI 兼容：DeepSeek 云默认 https://api.deepseek.com / deepseek-chat。"
             "系统会按“系统提示词 + 历史交流 + 新内容”的顺序发送。"
-            "Edge 神经语音更自然但需要联网；本地 VITS 离线、低延迟；失败时回退 Windows SAPI。"
+            "Edge 神经语音更自然但需要联网；本地 VITS 离线、低延迟；"
+            f"失败时回退 {tts_provider_label('sapi')}。"
         )
         hint.setWordWrap(True)
         hint.setObjectName("hint")
@@ -552,7 +553,7 @@ class MainWindow(QMainWindow):
 
     def _update_tts_summary(self, settings: TtsSettings) -> None:
         if settings.provider == "sapi":
-            self.tts_summary.setText("TTS：Windows SAPI 离线语音")
+            self.tts_summary.setText(f"TTS：{tts_provider_label('sapi')}")
         else:
             self.tts_summary.setText(
                 f"TTS：{tts_provider_label(settings.provider)}\n"

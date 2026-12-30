@@ -33,7 +33,7 @@ DSH 最终回复 ───────────────────→ �
 |---|---|---|---|
 | **眼睛** | 屏幕/窗口截图、图像理解、视觉问答 | Ollama `qwen3.5:4b`（视觉语言模型） | 支持 OpenAI 兼容视觉模型；图片只发给配置的模型服务 |
 | **耳朵** | 麦克风采集、VAD、唤醒词、离线 ASR | sherpa-onnx Paraformer-small；Silero VAD；Bloom 环境音过滤 | 唤醒词后内容进入对话；语音输入输出都在本机处理 |
-| **嘴巴** | DSH 回复转语音、长文分段、打断旧播报 | Edge TTS `zh-CN-XiaoxiaoNeural`（默认，在线） | 可切换 Windows SAPI 离线回退或本地 VITS；会清理 Markdown |
+| **嘴巴** | DSH 回复转语音、长文分段、打断旧播报 | Edge TTS `zh-CN-XiaoxiaoNeural`（默认，在线） | 可切换系统语音离线回退（Windows SAPI / macOS `say`）或本地 VITS；会清理 Markdown |
 | **本地小脑** | 前置确认、意图路由、语义判重、短回复 | Ollama `qwen3.5:4b`（文本） | 本地模型不可用时降级到 Voice Ring 模型配置 |
 | **主脑** | 会话、任务、工具调用 | 你在 DSH 中配置的模型 | sky-dive-dsh 不接管主脑 |
 
@@ -46,7 +46,7 @@ DSH 最终回复 ───────────────────→ �
 - 捕获全屏或指定窗口，也可以直接分析已有图片。
 - 默认调用本地 Ollama 视觉模型；也可以切换到 OpenAI 兼容视觉模型。
 - 支持窗口/屏幕裁切、缩放、对比度调整和灰度处理。
-- 视觉模型不可用时，部分文字面板识别可回退到 Windows OCR。
+- 视觉模型不可用时，部分文字面板识别可回退到 Windows OCR（macOS 使用 Vision OCR）。
 
 ### 耳朵
 
@@ -58,7 +58,7 @@ DSH 最终回复 ───────────────────→ �
 ### 嘴巴
 
 - 默认 Edge 神经语音，音色默认 `zh-CN-XiaoxiaoNeural`。
-- 支持 Windows SAPI 离线回退和可选的本地 VITS 离线模型。
+- 支持系统语音离线回退（Windows SAPI / macOS `say`）和可选的本地 VITS 离线模型。
 - 支持长回复分段、打断旧播报、清理 Markdown 和代码块。
 - 新语音命令会中断旧语音和当前 DSH 回合，然后开始新指令。
 
@@ -72,16 +72,18 @@ DSH 最终回复 ───────────────────→ �
 
 ## 环境要求
 
-- Windows 10/11
+- Windows 10/11，或 macOS（Apple Silicon 已在 macOS 27.3.1 验证；macOS 的 Vision OCR 需要一次 `xcode-select --install`）
 - Python 3.10+（已在 Python 3.12 上测试）
 - 麦克风（耳朵输入）
-- Windows 屏幕/窗口访问权限（眼睛输入）
+- 屏幕/窗口访问权限（眼睛输入；Windows 为屏幕捕获权限，macOS 为「屏幕录制」）
 - DSH 桌面版（用于插件集成）
 - [Ollama](https://ollama.com/) 和 `qwen3.5:4b` 模型（眼睛 + 本地小脑）
 - 网络连接：DSH 主模型、Edge TTS，或你选择的远程视觉模型
 - 可选：NVIDIA GPU（本地 Ollama 和视觉模型更快）
 
 > 模型文件不随仓库分发。耳朵模型、Ollama 视觉/文本模型和 TTS 模型都需要本地准备。
+
+> **macOS 用户**：完整说明见 [docs/MACOS.md](docs/MACOS.md)。使用 `./setup.sh` 准备环境；插件默认 Python 路径为 `.venv/bin/python`；API Key 存在登录钥匙串；系统 TTS 使用 `/usr/bin/say`。
 
 ## 安装
 
@@ -103,6 +105,15 @@ DSH 最终回复 ───────────────────→ �
 .\setup.ps1 -SkipOllama   # 跳过 Ollama 检查
 .\setup.ps1 -SkipDeps     # 跳过 pip install
 ```
+
+macOS 在仓库根目录运行：
+
+```bash
+chmod +x setup.sh
+./setup.sh
+```
+
+参数对应 `--dry-run`、`--skip-models`、`--skip-ollama`、`--skip-deps`。脚本不会修改 DSH profile；运行时权限与插件配置见 [docs/MACOS.md](docs/MACOS.md)。
 
 脚本**不会修改 DSH profile**；运行环境准备好后，仍按下面步骤在 DSH 的插件界面里添加 sky-dive-dsh。
 
@@ -156,7 +167,7 @@ curl.exe -L -o models\vad\silero_vad.onnx https://github.com/k2-fsa/sherpa-onnx/
 1. 打开 DSH 的插件入口：**Plugins / 插件** → **Add plugin / 添加插件** → **本地目录**。
 2. 选择本仓库的 `dsh-plugin/` 目录（包含 `package.json`、`index.js`、`cordis.patch.yml` 的那一层）。DSH 会链接这个本地目录；安装后不要随意移动仓库。
 3. 如果插件没有立刻出现在列表里，重启 DSH 或新建一个会话。插件显示名、包名和行 id 都是 **sky-dive-dsh**。
-4. 仓库没有移动时，默认的 `projectDir`（`dsh-plugin/` 的上级目录）和 `pythonExe`（`.venv\Scripts\python.exe`）可以直接使用；移动过仓库或 Python 环境时，改成绝对路径。
+4. 仓库没有移动时，默认的 `projectDir`（`dsh-plugin/` 的上级目录）和 `pythonExe`（Windows：`.venv\Scripts\python.exe`，macOS：`.venv/bin/python`）可以直接使用；移动过仓库或 Python 环境时，改成绝对路径。
 
 #### 方式 B：Git 仓库安装（直接填 GitHub 地址）
 
@@ -191,7 +202,7 @@ CLI 安装同样不会安装 `.venv` 或模型，也不会自动填好 `projectD
 | 配置 | 默认值 | 说明 |
 |---|---|---|
 | `projectDir` | `dsh-plugin/` 的上级目录 | sky-dive-dsh 项目目录（Git 安装时改成准备好的本地目录） |
-| `pythonExe` | `.venv\Scripts\python.exe`（相对 `projectDir`） | 安装依赖的 Python |
+| `pythonExe` | Windows：`.venv\Scripts\python.exe`；macOS：`.venv/bin/python`（相对 `projectDir`） | 安装依赖的 Python |
 | `cerebellumModel` | `qwen3.5:4b` | 本地小脑 / 集成视觉模型 |
 | `cerebellumHost` | `http://127.0.0.1:11434` | Ollama 地址 |
 | `cerebellumEnabled` | `true` | 是否启用本地小脑 |
@@ -412,11 +423,11 @@ ASR 使用的是 sherpa-onnx Paraformer-small（中文，CPU）；VAD 使用 Sil
 
 ## 数据与隐私
 
-- 数据目录：`%LOCALAPPDATA%\VoiceRingPython`（可用 `--data-dir` 或 `VOICE_RING_DATA` 覆盖）
+- 数据目录：Windows 为 `%LOCALAPPDATA%\VoiceRingPython`，macOS 为 `~/.voiceringpython`（可用 `--data-dir` 或 `VOICE_RING_DATA` 覆盖）
 - 模型目录：`models/`（可用 `--models-dir` 或 `VOICE_RING_MODELS` 覆盖）
 - 日志和环境音库：在数据目录中
-- API Key：使用 Windows DPAPI 加密存储，也可以使用环境变量；不会写入仓库
-- 眼睛会把截图发给配置的视觉模型；耳朵的离线识别在本地完成；Edge TTS 会把待朗读文本发给 Edge 语音服务；SAPI 和本地 VITS 离线完成
+- API Key：Windows 使用 DPAPI、macOS 使用登录钥匙串存储，也可以使用环境变量；不会写入仓库
+- 眼睛会把截图发给配置的视觉模型；耳朵的离线识别在本地完成；Edge TTS 会把待朗读文本发给 Edge 语音服务；系统语音（Windows SAPI / macOS `say`）和本地 VITS 离线完成
 - 语音桥只监听 `127.0.0.1`；运行数据、模型、截图和报告不随仓库发布
 
 ## 目录
@@ -429,6 +440,8 @@ tests/            自动化测试
 tools/            本地辅助脚本
 docs/             演示视频/预览图、演示说明、传播材料
 setup.ps1/.bat    Windows 一键准备脚本
+setup.sh          macOS 一键准备脚本
+docs/MACOS.md     macOS 适配与权限说明
 ```
 
 ## 测试
@@ -437,13 +450,19 @@ setup.ps1/.bat    Windows 一键准备脚本
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
+macOS：
+
+```bash
+.venv/bin/python -m pytest -q
+```
+
 测试大量使用假 ASR、假模型和假 TTS；需要真实模型文件或硬件的测试会在条件不满足时跳过。
 
 ## 说明
 
-- 项目对外名称、DSH 插件显示名、DSH 插件包名和插件行 id 都是 **sky-dive-dsh**。为了兼容已有数据，内部 Python 模块名沿用 `voice_ring`，数据目录沿用 `%LOCALAPPDATA%\VoiceRingPython`。
+- 项目对外名称、DSH 插件显示名、DSH 插件包名和插件行 id 都是 **sky-dive-dsh**。为了兼容已有数据，内部 Python 模块名沿用 `voice_ring`；Windows 数据目录沿用 `%LOCALAPPDATA%\VoiceRingPython`，macOS 使用 `~/.voiceringpython`。
 - 第三方组件（sherpa-onnx、Ollama、edge-tts、PySide6 等）遵循各自的许可证。
-- 本仓库是 DSH 版；其他桌面平台适配不在此仓库。
+- 本仓库是 DSH 版，支持 Windows 与 macOS；Linux 未适配。
 - 本仓库不包含 ASR/VAD、Ollama、VITS 等模型文件，也不包含 API Key 或运行数据。
 - 传播文案和社区发布注意项见 [docs/LAUNCH_KIT.md](docs/LAUNCH_KIT.md)。
 

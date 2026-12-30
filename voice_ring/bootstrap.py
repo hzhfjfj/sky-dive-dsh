@@ -73,7 +73,7 @@ def build_runtime(
     else:
         events.emit(
             "log",
-            f"本地 VITS 模型不存在（{local_tts_dir}），本地 TTS 将回退 SAPI",
+            f"本地 VITS 模型不存在（{local_tts_dir}），本地 TTS 将回退系统语音",
         )
 
     tts = TtsRouter(
